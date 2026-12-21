@@ -1,0 +1,72 @@
+use powercon_store::{Server, Store};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// serde names the value that does not fit, and that may be the password.
+fn params<T: serde::de::DeserializeOwned>(p: &Value) -> Result<T, Error> {
+    super::params(p).map_err(|_| Error::Params(serde::de::Error::custom("they do not fit; see powercon-cli commands")))
+}
+use crate::settings::Settings;
+use crate::{CommandSpec, Error, Session};
+
+pub const CHECK: CommandSpec = CommandSpec {
+    id: "storage.check",
+    label: "Check the connection to a database server; changes nothing",
+    params: "server: { kind: \"postgres\" or \"mysql\" (also MariaDB); host; port?; database; user; \
+             tls?: \"verify\" (default), \"unchecked\" or \"off\" }; password?: else the one in the keychain \
+             — on the command line give params with a password on standard input: run storage.check -",
+    run: check,
+};
+pub const CHANGE: CommandSpec = CommandSpec {
+    id: "storage.change",
+    label: "Use the database on a server, or the local file; no data is copied",
+    params: "server: as in storage.check, or null for the local file; password?: kept in the keychain",
+    run: change,
+};
+
+/// The given password, else the kept one.
+fn password(s: &Session, server: &Server, given: Option<String>) -> Result<Option<String>, Error> {
+    given.map_or_else(|| s.keychain.get(server), |p| Ok(Some(p)))
+}
+
+fn check(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        server: Server,
+        password: Option<String>,
+    }
+    let p: Params = params(p)?;
+    let password = password(s, &p.server, p.password)?;
+    Store::check(&p.server, password.as_deref())?;
+    Ok(Value::Null)
+}
+
+/// Nothing changes unless the new database can be opened.
+fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        // Without a default: leaving it out by mistake must not switch to the local file.
+        #[serde(deserialize_with = "Option::deserialize")]
+        server: Option<Server>,
+        password: Option<String>,
+    }
+    let p: Params = params(p)?;
+    let old = Settings::load(&s.config_dir)?;
+    let store = match &p.server {
+        None => s.open_file()?,
+        Some(server) => {
+            let used = password(s, server, p.password.clone())?;
+            let store = Store::connect(server, used.as_deref())?;
+            if let Some(new) = &p.password {
+                s.keychain.set(server, new)?;
+            }
+            store
+        }
+    };
+    let new = Settings { server: p.server, ..old };
+    new.save(&s.config_dir)?;
+    s.store = Some(store);
+    Ok(json!(new))
+}

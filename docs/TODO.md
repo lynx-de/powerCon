@@ -21,8 +21,9 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
 | 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
 | 11 | **Small findings from the reviews of M2** | Backend, Frontend | ☐ Open |
-| 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ☐ Open |
+| 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ✅ Done |
 | 13 | **Small findings from the reviews and browser check of M3** | Frontend | ☐ Open |
+| 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ☐ Open |
 
 ---
 
@@ -54,7 +55,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 <a id="3"></a>
 ## 3. Commands run one at a time — ☐ Open — confirm intent
 
-**What happens.** The shell keeps one `Mutex<Session>`, so a slow command, such as a query to a remote database, holds up every other one. Simple and safe for local data; look again with M4.
+**What happens.** The shell keeps one `Mutex<Session>`, so a slow command, such as a query to a remote database, holds up every other one. Simple and safe for local data. Since M4 a server has ten seconds per step, so an unreachable one holds up the window for up to ten seconds; after a failed attempt to connect again, commands fail at once for ten seconds.
 
 **How it was found.** Security review of M0, by reading.
 
@@ -129,9 +130,9 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 - `Split::total` and the sums in `crates/model/src/consumption.rs` are plain `i64` additions. An overflow needs millions of meters in one circuit.
 - `circuit.show` shows stored data without `model::check`; in a database changed by hand, only the next change or evaluation reports the error.
 - Circuit names and meter numbers may occur twice. For meters that is wanted (roll-over), for circuits nobody decided it.
-- No cap on the number of circuits, meters and readings; `Tx::meters` runs one query per meter. Look again with M4.
+- No cap on the number of circuits, meters and readings. (`Tx::meters` reads all readings of a circuit in one query since M4.)
 - The database file gets the default permissions, so other local users may be able to read it; `trusted_schema` is left on.
-- The command line takes its params as arguments, which other local users can see in the process list. Matters once a command takes a secret (M4).
+- The command line takes its params as arguments, which other local users can see in the process list. Since M4 `run <id> -` reads them from standard input; nothing stops a password in an argument.
 - `reading.change` warns about the consumption up to the changed reading, not about the one after it.
 - Several readings on one day count as one day each in the average of the warning.
 - `hostile_params_never_panic` runs all commands on one database, so later calls meet fewer records.
@@ -161,13 +162,13 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Blocked on:** nothing
 
 <a id="12"></a>
-## 12. Texts of database errors may name connection data — ☐ Open
+## 12. Texts of database errors may name connection data — ✅ Done
 
 **What happens.** `Error::to_json` gives the window the English message of `powercon_store::Error`. With a remote database (M4) it may hold host, user or more. Check before M4 that no password can get there.
 
 **How it was found.** Code review of M2, by reading.
 
-**Blocked on:** M4
+**Done** 2026-12-21: connections are built from fields, never from a URL, and nothing prints the connect options. A server's text may name host and user, never the password; `a_server_that_is_not_there_or_not_named` and `a_server_that_fails_changes_nothing` check it, and the container tests check it for a refused login.
 
 <a id="13"></a>
 ## 13. Small findings from the reviews and browser check of M3 — ☐ Open
@@ -182,5 +183,28 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 - `frontend/src/mock.ts` never gives `change` or `calculated`, so no UI test covers them.
 
 **How it was found.** Code and security review and browser check of M3.
+
+**Blocked on:** nothing
+
+<a id="14"></a>
+## 14. Small findings from the reviews and browser check of M4 — ☐ Open
+
+**What happens.**
+
+- A `config.json` that cannot be read now stops every command that needs data, also with the local file, because it says where the data is. The window offers no way to replace it (see 11).
+- MySQL and MariaDB cannot undo half a migration. A lost connection while the tables are created leaves the database "dirty"; then only removing the row in `_sqlx_migrations` and the tables by hand helps, and the window shows the general storage error.
+- A `COMMIT` without an answer is reported as "unreachable", though the server may have saved it. Trying again can create a circuit twice.
+- `storage.check` does not find out whether the user may create tables; `storage.change` then fails on first use.
+- `_sqlx_migrations` is the general table name of sqlx. A database another sqlx program already uses shows "newer version", and powerCon would lock its rows.
+- A password that is no longer used stays in the keychain (D20). The key does not hold `tls`, so whoever can change `config.json` can turn the check or TLS off for a stored password; host names differing only in case get two entries.
+- sqlx still reads `PGPASSWORD`, `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY`, `PGOPTIONS` and `PGAPPNAME` from the environment; `PGPASSWORD` is used when the keychain holds none.
+- Results from a server have no cap on rows or text size; the time limit does not bound memory.
+- Every I/O error of kind `InvalidData` is reported as a TLS error.
+- `run <id> -` cuts standard input at 1 MiB without saying so.
+- `cargo xtask databases`: the password is a 64-bit hash of the process id, the throwaway key in `target/xtask-databases.pem` has default permissions.
+- The keychain was not tried for real (tests use one in memory): not with KWallet or GNOME Keyring, not on macOS or Windows, not on Linux without a secret service.
+- Settings page: success and the warning for unchecked TLS show in the same blue as information; the browser reports form fields without a label while the form renders.
+
+**How it was found.** Code and security review and browser check of M4.
 
 **Blocked on:** nothing

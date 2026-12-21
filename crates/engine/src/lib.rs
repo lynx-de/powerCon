@@ -10,12 +10,15 @@
 )]
 
 mod cmd;
+mod keychain;
 mod settings;
 
 use std::path::PathBuf;
 
+use keychain::Keychain;
 use powercon_store::Store;
 use serde_json::{Value, json};
+use settings::Settings;
 
 pub use cmd::commands;
 
@@ -38,6 +41,8 @@ pub enum Error {
     NoDataDir,
     #[error("config.json: {0}")]
     Config(std::io::Error),
+    #[error("keychain of the system: {0}")]
+    Keychain(String),
     #[error(transparent)]
     Model(#[from] powercon_model::Error),
     #[error(transparent)]
@@ -49,6 +54,7 @@ impl Error {
     /// for the codes that need it. Dates are ISO, values are watt-hours.
     pub fn to_json(&self) -> Value {
         use powercon_model::Error as M;
+        use powercon_store::Error as S;
         let (code, args) = match self {
             Error::Confirm { name, meters, readings, prices } => {
                 ("confirm", json!({ "name": name, "meters": meters, "readings": readings, "prices": prices }))
@@ -56,8 +62,17 @@ impl Error {
             Error::NoActiveMeter(name) => ("no_active_meter", json!({ "name": name })),
             Error::NoDataDir => ("no_data_dir", json!({})),
             Error::Config(_) => ("config", json!({})),
-            Error::Store(powercon_store::Error::NotFound(..)) => ("not_found", json!({})),
-            Error::Store(_) => ("storage", json!({})),
+            Error::Keychain(_) => ("keychain", json!({})),
+            Error::Store(e) => match e {
+                S::NotFound(..) => ("not_found", json!({})),
+                S::Server(_) => ("server", json!({})),
+                S::Unreachable(_) => ("unreachable", json!({})),
+                S::Tls(_) => ("tls", json!({})),
+                S::Login(_) => ("login", json!({})),
+                S::Newer => ("newer", json!({})),
+                S::Busy => ("busy", json!({})),
+                S::Io(_) | S::Database(_) | S::Migration(_) => ("storage", json!({})),
+            },
             Error::Model(e) => match e {
                 M::Name => ("name", json!({})),
                 M::DateRange(date) => ("date_range", json!({ "date": date })),
@@ -98,6 +113,7 @@ pub struct Session {
     config_dir: PathBuf,
     /// Opened by the first command that needs it.
     store: Option<Store>,
+    keychain: Keychain,
 }
 
 impl Session {
@@ -114,14 +130,22 @@ impl Session {
     }
 
     pub fn new(data_dir: PathBuf, config_dir: PathBuf) -> Session {
-        Session { data_dir, config_dir, store: None }
+        Session { data_dir, config_dir, store: None, keychain: Keychain::default() }
     }
 
     pub(crate) fn store(&mut self) -> Result<&mut Store, Error> {
-        match &mut self.store {
-            Some(store) => Ok(store),
-            none => Ok(none.insert(Store::open(&self.data_dir.join("powercon.db"))?)),
-        }
+        let store = match self.store.take() {
+            Some(store) => store,
+            None => match Settings::load(&self.config_dir)?.server {
+                None => self.open_file()?,
+                Some(server) => Store::connect(&server, self.keychain.get(&server)?.as_deref())?,
+            },
+        };
+        Ok(self.store.insert(store))
+    }
+
+    fn open_file(&self) -> Result<Store, Error> {
+        Ok(Store::open(&self.data_dir.join("powercon.db"))?)
     }
 
     /// Runs command `id`. A panic that escapes a command becomes an error (last-resort guard).
@@ -347,12 +371,12 @@ mod tests {
     #[test]
     fn settings_are_kept_and_a_broken_file_is_not_overwritten() {
         let (dir, mut s) = session();
-        let none = json!({ "language": null, "accent": null, "dark": null });
+        let none = json!({ "language": null, "accent": null, "dark": null, "server": null });
         assert_eq!(s.run("settings.show", &Value::Null).unwrap(), none);
         s.run("settings.change", &json!({ "language": "de", "dark": true })).unwrap();
         s.run("settings.change", &json!({ "accent": "orange", "dark": null })).unwrap();
         let shown = s.run("settings.show", &Value::Null).unwrap();
-        assert_eq!(shown, json!({ "language": "de", "accent": "orange", "dark": null }));
+        assert_eq!(shown, json!({ "language": "de", "accent": "orange", "dark": null, "server": null }));
         assert!(fails(&mut s, "settings.change", json!({ "language": "fr" })).contains("fr"));
 
         let file = dir.path().join("config/config.json");
@@ -360,6 +384,37 @@ mod tests {
         assert!(fails(&mut s, "settings.show", Value::Null).starts_with("config.json: "));
         assert!(fails(&mut s, "settings.change", json!({ "language": "en" })).starts_with("config.json: "));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken");
+    }
+
+    #[test]
+    fn a_server_that_fails_changes_nothing() {
+        let (dir, mut s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        // Bound and closed again: nobody listens.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let server = json!({ "kind": "postgres", "host": "127.0.0.1", "port": port, "database": "d", "user": "u" });
+        let p = json!({ "server": server, "password": "marker-password" });
+        for id in ["storage.check", "storage.change"] {
+            let e = s.run(id, &p).unwrap_err();
+            assert_eq!(e.to_json()["code"], "unreachable");
+            assert!(!format!("{e} {e:?} {}", e.to_json()).contains("marker-password"));
+        }
+        assert!(matches!(s.run("storage.change", &json!({})), Err(Error::Params(_))));
+        let e = s.run("storage.check", &json!({ "server": server, "password": 4711 })).unwrap_err();
+        assert!(!e.to_string().contains("4711"), "{e}");
+        assert_eq!(s.run("settings.show", &Value::Null).unwrap()["server"], Value::Null);
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]));
+
+        // With an unreachable server in the settings, the settings still open and the local file can be chosen.
+        std::fs::create_dir_all(dir.path().join("config")).unwrap();
+        std::fs::write(dir.path().join("config/config.json"), json!({ "server": server }).to_string()).unwrap();
+        let mut s = Session::new(dir.path().join("data"), dir.path().join("config"));
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap_err().to_json()["code"], "unreachable");
+        s.run("settings.change", &json!({ "language": "de" })).unwrap();
+        let shown = s.run("settings.show", &Value::Null).unwrap();
+        assert_eq!((&shown["server"]["port"], &shown["server"]["tls"]), (&json!(port), &json!("verify")));
+        s.run("storage.change", &json!({ "server": null })).unwrap();
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]));
     }
 
     /// The window shows no English message to a German user where it can say it itself.
@@ -377,6 +432,13 @@ mod tests {
             Error::Config(std::io::Error::other("x")),
             powercon_store::Error::NotFound("meter", 1).into(),
             powercon_store::Error::Io(std::io::Error::other("x")).into(),
+            powercon_store::Error::Server("host").into(),
+            powercon_store::Error::Unreachable(a()).into(),
+            powercon_store::Error::Tls(a()).into(),
+            powercon_store::Error::Login(a()).into(),
+            powercon_store::Error::Newer.into(),
+            powercon_store::Error::Busy.into(),
+            Error::Keychain(a()),
             M::Name.into(),
             M::DateRange(day).into(),
             M::ValueRange(1).into(),
@@ -446,6 +508,8 @@ mod tests {
             "from",
             "energy",
             "base",
+            "server",
+            "password",
         ];
         for c in commands() {
             for j in &junk {

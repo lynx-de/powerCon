@@ -97,7 +97,7 @@ function check (meters: Meter[]) {
 /* eslint-disable @typescript-eslint/no-explicit-any -- the params of every command */
 export function installMock (circuits: Stored[] = sample(), look: SystemLook | null = { font: null, accent: null, dark: null, css_accent: false }) {
   let next = 100
-  let settings: Settings = { language: null, accent: null, dark: null }
+  let settings: Settings = { language: null, accent: null, dark: null, server: null }
   const circuit = (id: number) => circuits.find(c => c.id === id) ?? refuse('not_found') as never
   const ofMeter = (id: number) => circuits.find(c => c.meters.some(m => m.id === id)) ?? refuse('not_found') as never
   const ofReading = (id: number) => circuits.flatMap(c => c.meters).find(m => m.readings.some(r => r.id === id)) ?? refuse('not_found') as never
@@ -161,6 +161,9 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     'consumption.entries': p => entries(circuit(p.circuit).meters),
     'settings.show': () => settings,
     'settings.change': p => (settings = { ...settings, ...p }),
+    // A server named "offline" cannot be reached.
+    'storage.check': p => (p.server.host === 'offline' ? refuse('unreachable') : null),
+    'storage.change': p => { if (p.server?.host === 'offline') refuse('unreachable'); return (settings = { ...settings, server: p.server }) },
   }
   mockIPC((cmd, args) => {
     if (cmd === 'appearance') return look

@@ -213,6 +213,41 @@ describe('the window', () => {
     expect(page.text()).toContain('1.398,00\xa0€')
   })
 
+  it('checks and changes the storage, and leads there when the server cannot be reached', async () => {
+    installMock([])
+    await start()
+    await click('Einstellungen')
+    await click('PostgreSQL')
+    await click('Verbindung prüfen')
+    expect(page.text()).toContain('Bitte ausfüllen')
+    await type('Server', 'offline')
+    await type('Datenbank', 'powercon')
+    await type('Benutzer', 'ich')
+    await type('Passwort', 'geheim')
+    expect(page.text()).not.toContain('Ohne Verschlüsselung kann jeder')
+    await page.find('input[value="off"]').setValue(true)
+    await settle()
+    expect(page.text()).toContain('Ohne Verschlüsselung kann jeder im Netzwerk Passwort und Daten mitlesen')
+    await click('Verbindung prüfen')
+    expect(page.text()).toContain('Der Datenbankserver ist nicht erreichbar')
+    await type('Server', 'db.local')
+    await click('Verbindung prüfen')
+    expect(page.text()).toContain('Die Verbindung funktioniert.')
+    await click('Diesen Speicherort verwenden')
+    expect(page.text()).toContain('Speicherort gewechselt')
+    expect((page.find('input[type="password"]').element as HTMLInputElement).value).toBe('')
+
+    clearMocks()
+    mockIPC((cmd, args) => {
+      if ((args as { id?: string }).id === 'circuit.list') throw { code: 'unreachable', args: {}, message: 'connection refused' }
+      return cmd === 'run' && (args as { id: string }).id === 'settings.show' ? { language: null, accent: null, dark: null, server: null } : null
+    })
+    await start()
+    expect(page.text()).toContain('Der Datenbankserver ist nicht erreichbar: connection refused')
+    await click('Speicherort ändern')
+    expect(page.text()).toContain('Auf diesem Computer')
+  })
+
   it('offers only the look the system does not decide', async () => {
     installMock([], { font: 'Cantarell', accent: '#3584e4', dark: true, css_accent: false })
     await start()

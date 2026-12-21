@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { run } from '../api'
 import { errorText } from '../format'
 import { offered } from '../look'
+import StorageCard from '../components/StorageCard.vue'
 import type { Store } from '../store'
 import type { Settings } from '../types'
 
@@ -51,6 +52,7 @@ onMounted(async () => { version.value = await run<string>('app.version').catch((
       </div>
       <p class="text-caption text-muted note">{{ t(can.accent || can.dark ? 'settings.partly' : 'settings.fromSystem') }}</p>
     </v-card>
+    <StorageCard :store="store" />
     <p v-if="version" class="text-caption text-muted">{{ t('version', { version }) }}</p>
   </div>
 </template>

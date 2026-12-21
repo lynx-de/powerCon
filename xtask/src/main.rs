@@ -5,6 +5,7 @@
 //!   assets   every asset file has a row in ATTRIBUTION.md
 //!   layers   no crate depends on a higher layer; nothing below the shell uses Tauri or GTK
 //!   cli      the command line builds and its smoke commands work
+//!   databases the storage tests against PostgreSQL, MySQL and MariaDB in Docker containers; not part of ci
 //!   frontend npm ci (when needed), vue-tsc, ESLint, Vitest and the build of frontend/
 #![deny(
     clippy::unwrap_used,
@@ -16,6 +17,7 @@
 )]
 
 mod assets;
+mod databases;
 mod layers;
 
 use std::path::{Path, PathBuf};
@@ -175,8 +177,9 @@ fn main() -> ExitCode {
         "assets" => assets::check(&root()),
         "layers" => layers::check(&root()),
         "cli" => cli(),
+        "databases" => databases::check(&root()),
         "frontend" => frontend(),
-        _ => Err("usage: cargo xtask ci|fmt|assets|layers|cli|frontend".into()),
+        _ => Err("usage: cargo xtask ci|fmt|assets|layers|cli|databases|frontend".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

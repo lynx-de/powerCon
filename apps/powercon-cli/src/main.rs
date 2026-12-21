@@ -3,6 +3,8 @@
 //!   powercon-cli --version
 //!   powercon-cli commands              list command ids with their params
 //!   powercon-cli run <id> [<json>]     run a command, print its result as JSON
+//!   powercon-cli run <id> -            the same with the JSON from standard input, for passwords: arguments are
+//!                                      visible to everyone on the computer
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -12,7 +14,7 @@
     clippy::unreachable
 )]
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::ExitCode;
 
 use powercon_engine::{CommandSpec, Session, commands};
@@ -33,6 +35,15 @@ fn out(line: impl std::fmt::Display) -> ExitCode {
 }
 
 fn run(id: &str, params: Option<&str>) -> ExitCode {
+    let mut input = String::new();
+    let params = if params == Some("-") {
+        if let Err(e) = std::io::stdin().take(1024 * 1024).read_to_string(&mut input) {
+            return fail(e);
+        }
+        Some(input.as_str())
+    } else {
+        params
+    };
     let params = match params.map(serde_json::from_str::<Value>) {
         None => Value::Null,
         Some(Ok(v)) => v,

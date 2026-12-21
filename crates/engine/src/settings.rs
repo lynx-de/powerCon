@@ -3,6 +3,7 @@
 use std::io::{ErrorKind, Read, Write};
 use std::path::Path;
 
+use powercon_store::Server;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -33,6 +34,8 @@ pub struct Settings {
     pub language: Option<Language>,
     pub accent: Option<Accent>,
     pub dark: Option<bool>,
+    /// Where the data is; None: in the local file. The password is in the keychain.
+    pub server: Option<Server>,
 }
 
 impl Settings {

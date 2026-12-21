@@ -11,7 +11,8 @@ workspace = true
 
 [dependencies]
 powercon-model = { workspace = true }
-sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite-bundled", "time"] }
+serde = { workspace = true }
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "mysql", "mysql-rsa", "postgres", "runtime-tokio", "sqlite-bundled", "time", "tls-rustls-ring-native-roots"] }
 thiserror = { workspace = true }
 time = { workspace = true }
 tokio = { version = "1", features = ["rt", "time"] }

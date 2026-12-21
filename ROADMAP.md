@@ -1,10 +1,10 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M3 done)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M4 done)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M4
+**Next:** M5
 
 ## M0: Repo skeleton
 
@@ -49,10 +49,10 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 ## M4: Remote databases
 
-- [ ] PostgreSQL, MySQL and MariaDB with their migrations
-- [ ] Settings with "Verbindung prüfen", password in the system keychain, TLS
-- [ ] Clear messages when the server cannot be reached or the database belongs to a newer version
-- [ ] The storage tests from M1 against all four databases in containers
+- [x] PostgreSQL, MySQL and MariaDB with their migrations
+- [x] Settings with "Verbindung prüfen", password in the system keychain, TLS
+- [x] Clear messages when the server cannot be reached or the database belongs to a newer version
+- [x] The storage tests from M1 against all four databases in containers
 
 **Done when:** the same tests pass on SQLite, MySQL, MariaDB and PostgreSQL.
 
@@ -61,11 +61,11 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 - [ ] Icon, About window with version history, update in the app, single instance
 - [ ] Packages for Linux (AppImage), macOS and Windows
 - [ ] CI and release pipeline
-- [ ] Trial on all three systems, on Linux with GNOME and KDE
+- [ ] Trial on Linux with GNOME and KDE; on macOS and Windows the CI builds the packages and starts them in a smoke test
 
-**Done when:** the app installs, starts and updates itself on all three systems.
+**Done when:** the app installs, starts and updates itself on Linux, and the CI builds, starts and updates the macOS and Windows packages.
 
-**Needs the owner:** access to a Mac and a Windows computer for the trial, signing for Windows and macOS.
+**Needs the owner:** a decision on signing for Windows and macOS. The owner has no Mac or Windows computer, so nobody tries those by hand before the release.
 
 ## Later, not planned
 
@@ -75,6 +75,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 | M4: PostgreSQL, MySQL and MariaDB with TLS and the password in the keychain, `cargo xtask databases` |
 | 2026-12-21 | M3: price periods, cost per reading year, history chart, all circuits together |
 | 2026-12-21 | M2: window for circuits, meters and readings, settings, look of the system |
 | 2026-12-21 | M1: circuits, meters, readings and reading years on the command line, stored in SQLite |
@@ -85,6 +86,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M4 done; M5 without a manual trial on macOS and Windows |
 | 2026-12-21 | minor | M3 done |
 | 2026-12-21 | minor | M2 done |
 | 2026-12-21 | minor | M1 done |

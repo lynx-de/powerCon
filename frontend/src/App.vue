@@ -59,7 +59,10 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
       </template>
     </v-navigation-drawer>
     <v-main>
-      <v-alert v-if="s.error" type="error" class="ma-4">{{ errorText(s.error) }}</v-alert>
+      <v-alert v-if="s.error" type="error" class="ma-4">
+        {{ errorText(s.error) }}
+        <template v-if="s.page !== 'settings'" #append><v-btn variant="outlined" @click="store.open('settings')">{{ t('storage.openSettings') }}</v-btn></template>
+      </v-alert>
       <SettingsPage v-if="s.page === 'settings'" :store="store" />
       <!-- Kept alive: what was typed stays while looking something up. -->
       <KeepAlive><ReadPage v-if="s.page === 'read'" :store="store" /></KeepAlive>

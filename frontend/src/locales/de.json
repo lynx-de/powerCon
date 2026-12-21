@@ -158,7 +158,14 @@
     "internal": "Unerwarteter Fehler: {message}",
     "price_range": "Ein Preis liegt außerhalb des erlaubten Bereichs.",
     "price_day": "Ab dem {date} gibt es schon einen Preiszeitraum.",
-    "price_count": "Ein Stromkreis hat höchstens {max} Preiszeiträume."
+    "price_count": "Ein Stromkreis hat höchstens {max} Preiszeiträume.",
+    "server": "Server, Datenbank und Benutzer müssen ausgefüllt sein.",
+    "unreachable": "Der Datenbankserver ist nicht erreichbar: {message}",
+    "tls": "Keine sichere Verbindung zum Datenbankserver: {message}",
+    "login": "Der Datenbankserver lehnt Benutzer oder Passwort ab: {message}",
+    "newer": "Die Datenbank gehört zu einer neueren Version von powerCon. Bitte powerCon aktualisieren.",
+    "keychain": "Das Passwort lässt sich im Schlüsselbund des Systems nicht lesen oder speichern: {message}",
+    "busy": "Ein anderes powerCon speichert gerade. Bitte gleich noch einmal versuchen."
   },
   "tariff": {
     "ht": "HT",
@@ -207,5 +214,31 @@
     "title": "Alle Stromkreise",
     "distribution": "Verteilung {year}"
   },
-  "priceNumber": "Bitte eine Zahl eingeben, zum Beispiel 32,5"
+  "priceNumber": "Bitte eine Zahl eingeben, zum Beispiel 32,5",
+  "storage": {
+    "title": "Speicherort",
+    "local": "Auf diesem Computer",
+    "postgres": "PostgreSQL",
+    "mysql": "MySQL oder MariaDB",
+    "host": "Server",
+    "port": "Port",
+    "portInvalid": "Bitte eine Zahl von 1 bis 65535 eingeben",
+    "database": "Datenbank",
+    "databaseHint": "Muss auf dem Server schon angelegt sein",
+    "user": "Benutzer",
+    "password": "Passwort",
+    "passwordHint": "Leer: das gespeicherte. Es liegt nur im Schlüsselbund des Systems.",
+    "verify": "Verschlüsselt, mit gültigem Zertifikat",
+    "check": "Verbindung prüfen",
+    "checked": "Die Verbindung funktioniert.",
+    "use": "Diesen Speicherort verwenden",
+    "used": "Speicherort gewechselt",
+    "note": "Beim Wechsel werden keine Daten kopiert. Die bisherigen bleiben, wo sie sind.",
+    "openSettings": "Speicherort ändern",
+    "tls": "Verbindung",
+    "unchecked": "Verschlüsselt, Zertifikat nicht prüfen",
+    "off": "Ohne Verschlüsselung",
+    "uncheckedWarning": "Ohne Prüfung des Zertifikats kann jemand, der sich in die Verbindung einklinkt, Passwort und Daten mitlesen. Nur für einen Server im eigenen Netzwerk.",
+    "offWarning": "Ohne Verschlüsselung kann jeder im Netzwerk Passwort und Daten mitlesen. Nur für einen Server im eigenen, vertrauenswürdigen Netzwerk, der keine Verschlüsselung anbietet."
+  }
 }

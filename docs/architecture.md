@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M3)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M4)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -9,7 +9,7 @@ State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 | Layer | Crate | Job |
 |---|---|---|
 | L0 | `powercon-model` (`crates/model`) | circuits, meters, readings, price periods, reading years and their cost, totals of all circuits |
-| L1 | `powercon-store` (`crates/store`) | SQLite through `sqlx`, migrations in `migrations/sqlite` |
+| L1 | `powercon-store` (`crates/store`) | SQLite, PostgreSQL, MySQL and MariaDB through `sqlx`, migrations per kind in `migrations/` |
 | L2 | `powercon-engine` (`crates/engine`) | `Session`, command registry |
 | L3 | `powercon-shell` (`src-tauri`) | Tauri 2 shell, no logic |
 | apps | `powercon`, `powercon-cli` | window and command line |
@@ -18,7 +18,7 @@ A crate depends only on lower layers, and nothing below L3 uses Tauri or GTK. `c
 
 ## Commands
 
-Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `price.*`, `consumption.*`, `settings.*`.
+Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `price.*`, `consumption.*`, `settings.*`, `storage.*`.
 
 - Values are JSON objects by register, `{"1.8.0": Wh}` or `{"1.8.1": Wh, "1.8.2": Wh}`. They set the kind of a meter; there is no separate field for it. HT and NT are assigned when consumption is calculated, so swapping them needs no change to the readings.
 - A command that changes data loads the circuit, applies the change in memory, runs `model::check` over all its meters and readings, then writes. All of it is one transaction.
@@ -28,10 +28,15 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 ## Data
 
-- One SQLite file, `powercon.db`, in `POWERCON_DATA_DIR` or else in `powercon` below the system's folder for app data. The first command that needs it opens or creates it.
-- Every access is a transaction that takes the write lock at once, so the window and the command line can share the file; one waits up to five seconds for the other.
+- One SQLite file, `powercon.db`, in `POWERCON_DATA_DIR` or else in `powercon` below the system's folder for app data, or a database on a PostgreSQL, MySQL or MariaDB server named in the settings. The first command that needs it opens it and creates the tables.
+- Every access is a transaction that takes the write lock at once, so the window and the command line can share the data; one waits up to five seconds for the other. On a server the lock is the rows of `_sqlx_migrations` (D19).
+- `Store` holds one connection. One enum over the three kinds of connection runs the same SQL, with `?` turned into `$1` for PostgreSQL. On a server every step has ten seconds, else the server counts as unreachable; a lost connection is opened again at the start of the next transaction, and after a failed attempt the next one waits ten seconds, so a window that sends many commands at once does not wait ten seconds for each. A transaction that is dropped is rolled back at once, so it never holds the lock.
+- TLS through rustls with the certificates of the system (D18, D21). The password is in the keychain of the system (`crates/engine/src/keychain.rs`, D20); tests use one in memory.
+- Errors of a server keep the text of the server, which may name host and user but never the password. Unreachable, TLS, login and "newer version" have their own codes.
 - Tables: `circuit`, `meter` (with start and end readings), `reading` (one per meter and day), `price` (one period per circuit and day). Deleting cascades.
 - Money is whole millionths of a euro. `model` spreads consumption over the days of a price change and rounds once per price segment.
+
+- `cargo xtask databases` runs the storage tests against PostgreSQL, MySQL and MariaDB in Docker containers on ports 25432, 23306 and 23307, with a random password and a certificate made for the run.
 
 - Settings are in `config.json` in `POWERCON_CONFIG_DIR` or else in `powercon` below the system's folder for settings (D12).
 
@@ -51,6 +56,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M4: database servers |
 | 2026-12-21 | minor | M3: prices, cost, totals |
 | 2026-12-21 | minor | M2: window, settings, look of the system |
 | 2026-12-21 | minor | M1: model, storage, commands |

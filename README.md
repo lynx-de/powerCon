@@ -2,7 +2,7 @@
 
 Records electricity meter readings and shows what was used and what it cost, also when a meter is replaced. German and English, for Linux, macOS and Windows.
 
-In development: recording, electricity prices, consumption and cost per reading year work in the window and on the command line, database servers come next. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
+In development: recording, electricity prices, consumption and cost per reading year work in the window and on the command line, with the data in a local file or on a PostgreSQL, MySQL or MariaDB server. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
 
 ## Build
 
@@ -18,4 +18,4 @@ Data lives in the system's folder for app data; `POWERCON_DATA_DIR` names anothe
 
 ## Develop
 
-`cargo xtask ci` before every commit. Rules: [CLAUDE.md](CLAUDE.md). Decisions: [docs/decisions.md](docs/decisions.md). Architecture: [docs/architecture.md](docs/architecture.md).
+`cargo xtask ci` before every commit. `cargo xtask databases` runs the storage tests against PostgreSQL, MySQL and MariaDB and needs Docker. Rules: [CLAUDE.md](CLAUDE.md). Decisions: [docs/decisions.md](docs/decisions.md). Architecture: [docs/architecture.md](docs/architecture.md).

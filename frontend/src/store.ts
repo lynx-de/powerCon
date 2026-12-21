@@ -17,7 +17,7 @@ export const createStore = () => {
     totals: [] as TotalYear[],
     totalsError: null as AppError | null,
     error: null as AppError | null,
-    settings: { language: null, accent: null, dark: null } as Settings,
+    settings: { language: null, accent: null, dark: null, server: null } as Settings,
     settingsError: null as AppError | null,
     system: null as SystemLook | null,
     toast: null as { id: number, text: string } | null,
@@ -78,6 +78,11 @@ export const createStore = () => {
   async function changeSettings (params: Partial<Settings>) {
     try { useSettings(await run<Settings>('settings.change', params)) } catch (e) { s.settingsError = toAppError(e) }
   }
+  /** Rejects with why the storage was not changed. */
+  async function changeStorage (params: unknown) {
+    useSettings(await run<Settings>('storage.change', params))
+    await load()
+  }
   /** The desktop may change its look while the window runs. */
   async function readLook () {
     s.system = await appearance().catch(() => null)
@@ -86,6 +91,6 @@ export const createStore = () => {
 
   function open (page: Page, chosen = s.chosen) { s.page = page; s.chosen = chosen }
 
-  return { s, load, toast, change, warn, loadSettings, changeSettings, readLook, open }
+  return { s, load, toast, change, warn, loadSettings, changeSettings, changeStorage, readLook, open }
 }
 export type Store = ReturnType<typeof createStore>

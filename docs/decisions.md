@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D13 to D17)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D18 to D22)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -70,10 +70,31 @@ A period "2024–2025" of one circuit is not added to the year 2025 of another. 
 
 Also a circuit without meters: its price periods are typed in by hand and would be gone.
 
+## D18 — TLS through rustls with ring (owner, 2026-12-21)
+
+The second exception to "no C code" after D3: `ring` holds C and assembly. It is the TLS of the `rust-app` conventions, and the alternative, the TLS of the system, means OpenSSL on Linux and one more library the AppImage depends on. The certificates come from the system's store, so a CA of the own network counts once the system trusts it.
+
+## D19 — On a server every command locks the same rows (2026-12-21)
+
+SQLite locks the whole file with `BEGIN IMMEDIATE`. A server has no such lock, so each transaction starts with `SELECT … FROM _sqlx_migrations FOR UPDATE`; the rows are always there and every powerCon locks them first. What a command read and checked is then still true when it writes, as with SQLite. Reading commands lock too, as they do with SQLite (backlog 10). A waiting command gives up after five seconds with "another powerCon is saving".
+
+## D20 — The password lives in the keychain, per server, user and database (2026-12-21)
+
+A changed host never gets the password of another one. `config.json` holds the rest. The command line takes params with a password on standard input (`run storage.change -`), because arguments are visible to every user of the computer. Nothing removes a password that is no longer used; a later version could.
+
+## D21 — Three settings for TLS, checked by default (owner, 2026-12-21)
+
+`tls` of a server is `verify` by default: TLS with a valid certificate for the host name. `unchecked` takes any certificate, since MySQL and MariaDB make their own that nothing trusts: someone who only listens sees nothing, someone who steps in between can. `off` uses no TLS, for a server in the own network that offers none, such as a plain PostgreSQL container; then everyone in the network can read password and data. The window warns for both. None of them falls back to a weaker one by itself. Without TLS, MySQL 8 sends the password encrypted with the server's RSA key (`mysql-rsa`), which protects only against listening.
+
+## D22 — Changing the storage copies nothing (2026-12-21)
+
+As `concept.md` says. The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D18 to D22 |
 | 2026-12-21 | minor | D13 to D17 |
 | 2026-12-21 | minor | D11, D12 |
 | 2026-12-21 | minor | D10 |

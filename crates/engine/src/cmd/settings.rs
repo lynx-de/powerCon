@@ -36,6 +36,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
         language: p.language.unwrap_or(old.language),
         accent: p.accent.unwrap_or(old.accent),
         dark: p.dark.unwrap_or(old.dark),
+        server: old.server,
     };
     new.save(&s.config_dir)?;
     Ok(json!(new))

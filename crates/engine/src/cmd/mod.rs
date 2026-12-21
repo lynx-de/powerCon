@@ -5,6 +5,7 @@ mod meter;
 mod price;
 mod reading;
 mod settings;
+mod storage;
 
 use powercon_model::High;
 use serde::de::DeserializeOwned;
@@ -39,6 +40,8 @@ pub fn commands() -> &'static [CommandSpec] {
         consumption::ENTRIES,
         settings::SHOW,
         settings::CHANGE,
+        storage::CHECK,
+        storage::CHANGE,
     ]
 }
 

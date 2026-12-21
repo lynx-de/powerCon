@@ -32,7 +32,7 @@ powerCon records electricity meter readings and shows consumption and costs. A R
 
 ## Quality gate
 
-`cargo xtask ci` (fmt, frontend, clippy -D warnings, tests, assets, layers, command line) before every commit.
+`cargo xtask ci` (fmt, frontend, clippy -D warnings, tests, assets, layers, command line) before every commit. After a change in `crates/store` also `cargo xtask databases` (needs Docker).
 
 ## Running
 

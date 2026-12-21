@@ -158,7 +158,14 @@
     "internal": "Unexpected error: {message}",
     "price_range": "A price is outside the allowed range.",
     "price_day": "There is already a price period from {date}.",
-    "price_count": "A circuit has at most {max} price periods."
+    "price_count": "A circuit has at most {max} price periods.",
+    "server": "Server, database and user must be filled in.",
+    "unreachable": "The database server cannot be reached: {message}",
+    "tls": "No secure connection to the database server: {message}",
+    "login": "The database server refuses user or password: {message}",
+    "newer": "The database belongs to a newer version of powerCon. Please update powerCon.",
+    "keychain": "The password cannot be read from or stored in the keychain of the system: {message}",
+    "busy": "Another powerCon is saving. Please try again in a moment."
   },
   "tariff": {
     "ht": "HT",
@@ -207,5 +214,31 @@
     "title": "All circuits",
     "distribution": "Distribution {year}"
   },
-  "priceNumber": "Please enter a number, for example 32.5"
+  "priceNumber": "Please enter a number, for example 32.5",
+  "storage": {
+    "title": "Storage",
+    "local": "On this computer",
+    "postgres": "PostgreSQL",
+    "mysql": "MySQL or MariaDB",
+    "host": "Server",
+    "port": "Port",
+    "portInvalid": "Please enter a number from 1 to 65535",
+    "database": "Database",
+    "databaseHint": "Must exist on the server already",
+    "user": "User",
+    "password": "Password",
+    "passwordHint": "Empty: the stored one. It is kept only in the keychain of the system.",
+    "verify": "Encrypted, with a valid certificate",
+    "check": "Check connection",
+    "checked": "The connection works.",
+    "use": "Use this storage",
+    "used": "Storage changed",
+    "note": "Changing it copies no data. The present data stays where it is.",
+    "openSettings": "Change storage",
+    "tls": "Connection",
+    "unchecked": "Encrypted, certificate not checked",
+    "off": "Not encrypted",
+    "uncheckedWarning": "Without a check of the certificate, someone who steps into the connection can read the password and the data. Only for a server in your own network.",
+    "offWarning": "Without encryption, anyone in the network can read the password and the data. Only for a server in your own trusted network that offers no encryption."
+  }
 }

@@ -34,7 +34,10 @@ export interface Years { years: Year[], open_since: string | null }
 export interface Entry { kind: 'start' | 'reading' | 'end', meter: number, reading: number | null, date: string, values: Values, used: number | null }
 export interface High { per_day: number, usual_per_day: number }
 export interface Check { since_last: { from: string, days: number, total: number, per_day: number } | null, unusually_high: High | null }
-export interface Settings { language: 'de' | 'en' | null, accent: 'blue' | 'orange' | null, dark: boolean | null }
+/** A database server; null port: the usual one. */
+export interface Server { kind: 'postgres' | 'mysql', host: string, port: number | null, database: string, user: string, tls: 'verify' | 'unchecked' | 'off' }
+/** null server: the local file. */
+export interface Settings { language: 'de' | 'en' | null, accent: 'blue' | 'orange' | null, dark: boolean | null, server: Server | null }
 /** `Error::to_json` of the engine; `code` names a text below `errors` in the catalogs. */
 export interface AppError { code: string, args: Record<string, string | number>, message: string }
 /** What the system decides; null = not readable. */
