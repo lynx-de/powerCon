@@ -1,0 +1,84 @@
+# powerCon: concept
+
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (approved by the owner)
+
+## Purpose
+
+powerCon records electricity meter readings and shows what was used and what it cost. The user reads their meters by hand and types the values in. The app keeps the history of a circuit intact when its meter is replaced.
+
+Source: `Aufgabe.md`. Layout: draft B of `design/entwuerfe.html`, chosen by the owner on 2026-12-21.
+
+## Terms
+
+- **Circuit** (Stromkreis): what is measured, such as household, heat pump or wallbox. Consumption, costs and prices belong to the circuit.
+- **Meter** (Stromzähler): the device, with its number, installation date, start readings and, once replaced, removal date and end readings. A circuit has any number of meters over time, one active at a time.
+- **Register**: one counter of a meter. The kind is set per meter: normal (1.8.0) or HT/NT (1.8.1 and 1.8.2). Which of 1.8.1 and 1.8.2 is HT depends on the grid operator, so it can be swapped per meter; default is 1.8.1 = HT.
+- **Reading** (Ablesung): one date with one value per register of the meter.
+- **Price period** (Preiszeitraum): belongs to one circuit and is valid from a date until the next one starts. It holds the energy price (one, or HT and NT) and the monthly base price.
+
+## What the app does
+
+- Create, rename and delete circuits. Deleting asks first and names how many readings go with it.
+- Add a meter, choose its kind, replace it. Replacing takes the date, the end readings of the old meter and the start readings of the new one in one step. The kind may change with the meter.
+- Enter readings for all active meters on one page. Consumption since the last reading appears while typing. A value below the last one is refused with a hint to replace the meter; an unusually high one only warns.
+- Correct and delete readings. A correction is checked against the readings before and after it.
+- Keep price periods per circuit.
+- Show per circuit and for all circuits: consumption and cost per month, split into HT, NT and normal; comparison with the previous year; average per day; NT share; distribution over the circuits.
+- Store the data locally (SQLite) or on a MySQL, MariaDB or PostgreSQL server.
+- German and English. The language follows the system, with a setting to override it.
+- Linux, macOS and Windows.
+
+## What it does not do
+
+Feed-in (2.8.0), reading meters automatically, import and export, user accounts, forecasts, working offline against a remote database, copying data from one storage to another. A meter that rolls over is handled as a replacement with the same number.
+
+## Window
+
+- Left: the circuits with consumption and cost of the year, "Stromkreis anlegen…", and below them "Alle Stromkreise", "Strompreise" and "Einstellungen".
+- Right: the chosen circuit with four figures, its meters as a timeline, and the tabs "Verlauf" and "Ablesungen". "Zähler wechseln…" and the main action "Ablesen" sit at the top.
+- "Strompreise" shows the periods of one circuit at a time, with a choice of circuit on top. The draft still shows one shared list.
+- Look, font, accent colour and light/dark follow the `rust-ui` design system.
+
+## How values are calculated
+
+- Consumption between two readings of a meter is their difference per register. At a replacement the old meter counts up to its end reading and the new one from its start reading.
+- Readings rarely fall on the first of a month. Consumption between two readings is spread evenly over the days, then summed per month and price period. Such figures are marked as calculated.
+- Energy cost uses the price valid on each day. The base price counts per calendar month, by days when it changes within a month.
+- Days without a price give no cost. The view says that a price is missing instead of showing 0.
+- Readings are stored as whole watt-hours and prices as whole millionths of a euro per kWh, never as floating point, so all databases calculate the same. Currency is the euro.
+
+## Architecture
+
+Conventions of the `rust-app`, `rust-ui` and `rust-release` skills.
+
+- `crates/model`: circuits, meters, readings, prices and all calculations; pure, no I/O.
+- `crates/store`: storage through `sqlx`, one set of migrations per database kind.
+- `crates/engine`: `Session` and the command registry. Every action is a command.
+- `src-tauri` and `frontend`: Tauri 2 shell, Vue 3 and Vuetify; no business logic.
+- `apps/powercon` and `apps/powercon-cli`: the window and the command line.
+
+Charts are own small components with the design tokens; no chart library.
+
+The storage settings are kept in the app's config file, the database password only in the system keychain. Remote connections use TLS with certificate check; turning it off is an explicit setting for a server in the own network.
+
+## Checks
+
+- Unit tests in `model` for replacement, HT/NT, change of kind, price change within a month, leap day and missing price.
+- The same storage tests against SQLite and, in containers on ports 20000–29999, MySQL, MariaDB and PostgreSQL.
+- A test that the German and English catalogs have the same keys.
+- `cargo xtask ci` as the gate.
+
+## Milestones
+
+See `ROADMAP.md`.
+
+## Decisions
+
+Recorded in `decisions.md`.
+
+## Revision history
+
+| Date | Kind | Change |
+|---|---|---|
+| 2026-12-21 | minor | Approved by the owner; milestones moved to `ROADMAP.md` |
+| 2026-12-21 | new | First draft |

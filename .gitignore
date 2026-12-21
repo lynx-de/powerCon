@@ -1,0 +1,10 @@
+/target/
+/target-*/
+/plan/
+*.local
+.env
+/.cargo-home/
+/dist/
+/src-tauri/gen/
+/frontend/node_modules/
+/frontend/dist/

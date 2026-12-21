@@ -1,0 +1,84 @@
+# powerCon: roadmap
+
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** new
+
+What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
+
+**Next:** M0
+
+## M0: Repo skeleton
+
+- [ ] Cargo workspace with `model`, `store`, `engine`, `src-tauri`, `apps/powercon`, `apps/powercon-cli`, `xtask`
+- [ ] `frontend` with Vue, Vuetify, the rust-ui design system and `vue-i18n` (German, English)
+- [ ] `cargo xtask ci` with formatting, clippy, tests, layers, assets, CLI check and frontend checks
+- [ ] `CLAUDE.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `ATTRIBUTION.md`, `docs/architecture.md`
+
+**Done when:** an empty window in our design opens in both languages and `powercon-cli --version` runs.
+
+## M1: Circuits, meters and readings without a window
+
+- [ ] Model: circuit, meter (normal or HT/NT, register assignment), reading, replacement
+- [ ] Consumption across a replacement, also when the meter kind changes
+- [ ] Spreading readings over days and months, marked as calculated
+- [ ] SQLite storage with migrations
+- [ ] Commands and command line for creating, changing, deleting, replacing and reading
+- [ ] Refusal of values below the last one, warning for unusually high ones, check of later corrections
+
+**Done when:** a circuit with a replaced meter gives the right monthly consumption on the command line.
+
+## M2: Window for recording
+
+- [ ] Frame of draft B: circuits on the left, chosen circuit on the right
+- [ ] Create, rename and delete circuits and meters
+- [ ] "Zähler wechseln…" with end and start readings
+- [ ] "Ablesen": all active meters on one page with the check while typing
+- [ ] Meter timeline and the "Ablesungen" tab with correcting and deleting
+- [ ] Settings with the language; font, accent and light/dark from the system
+
+**Done when:** everything from M1 can be done in the window, in German and English. From here the app is usable for recording.
+
+## M3: Prices and evaluation
+
+- [ ] Price periods per circuit: normal or HT/NT, base price
+- [ ] Costs with a price change within a month, visible hint when a price is missing
+- [ ] "Verlauf": months in kWh and euro, split into HT, NT and normal, with the previous year
+- [ ] Figures: consumption, cost, average per day, NT share
+- [ ] "Alle Stromkreise": totals and distribution
+
+**Done when:** the numbers of a worked example, calculated by hand, match the window and the command line.
+
+## M4: Remote databases
+
+- [ ] PostgreSQL, MySQL and MariaDB with their migrations
+- [ ] Settings with "Verbindung prüfen", password in the system keychain, TLS
+- [ ] Clear messages when the server cannot be reached or the database belongs to a newer version
+- [ ] The storage tests from M1 against all four databases in containers
+
+**Done when:** the same tests pass on SQLite, MySQL, MariaDB and PostgreSQL.
+
+## M5: First release
+
+- [ ] Icon, About window with version history, update in the app, single instance
+- [ ] Packages for Linux (AppImage), macOS and Windows
+- [ ] CI and release pipeline
+- [ ] Trial on all three systems, on Linux with GNOME and KDE
+
+**Done when:** the app installs, starts and updates itself on all three systems.
+
+**Needs the owner:** access to a Mac and a Windows computer for the trial, signing for Windows and macOS.
+
+## Later, not planned
+
+Copying local data to a server, import and export, feed-in (2.8.0), reading meters automatically, forecasts.
+
+## Progress log
+
+| Date | What landed |
+|---|---|
+| 2026-12-21 | Concept, layout and roadmap |
+
+## Revision history
+
+| Date | Kind | Change |
+|---|---|---|
+| 2026-12-21 | new | M0 to M5 |

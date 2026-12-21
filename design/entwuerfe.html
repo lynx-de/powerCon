@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>powerCon Entwürfe</title><style>
+:root{color-scheme:light dark;
+  --bg: #f4f6fa;
+  --blob-1: #c7d4ee;
+  --blob-2: #d6e4f7;
+  --glass: rgba(255,255,255,.72);
+  --solid: #ffffff;
+  --overlay: rgba(244,246,250,.82);
+  --overlay-strong: rgba(244,246,250,.94);
+  --border: rgba(15,23,42,.08);
+  --line: rgba(15,23,42,.08);
+  --text: #111827;
+  --muted: #5f6b7d;
+  --primary: #1d4ed8;
+  --primary-text: #1d4ed8;
+  --primary-soft: rgba(29,78,216,.09);
+  --on-primary: #ffffff;
+  --accent: #2563eb;
+  --accent-soft: rgba(37,99,235,.13);
+  --accent-text: #1d4ed8;
+  --on-accent: #ffffff;
+  --danger: #b91c1c;
+  --danger-soft: rgba(220,38,38,.1);
+  --on-danger: #ffffff;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  --shadow-hi: 0 8px 24px -4px rgba(16,24,40,.16);
+  --glow: 0 0 0 1px rgba(29,78,216,.35), 0 0 18px rgba(29,78,216,.28);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg: #1e2128;
+  --blob-1: #243049;
+  --blob-2: #1c2a5c;
+  --glass: rgba(39,43,51,.72);
+  --solid: #272b33;
+  --overlay: rgba(30,33,40,.82);
+  --overlay-strong: rgba(30,33,40,.94);
+  --border: rgba(255,255,255,.09);
+  --line: rgba(255,255,255,.09);
+  --text: #e5e7eb;
+  --muted: #a3aab6;
+  --primary: #60a5fa;
+  --primary-text: #60a5fa;
+  --primary-soft: rgba(96,165,250,.12);
+  --on-primary: #ffffff;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59,130,246,.16);
+  --accent-text: #93c5fd;
+  --on-accent: #0b1220;
+  --danger: #fc8181;
+  --danger-soft: rgba(252,129,129,.14);
+  --on-danger: #1f0707;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-hi: 0 10px 28px -6px rgba(0,0,0,.6);
+  --glow: 0 0 0 1px rgba(96,165,250,.45), 0 0 20px rgba(96,165,250,.35);
+}}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg: #1e2128;
+  --blob-1: #243049;
+  --blob-2: #1c2a5c;
+  --glass: rgba(39,43,51,.72);
+  --solid: #272b33;
+  --overlay: rgba(30,33,40,.82);
+  --overlay-strong: rgba(30,33,40,.94);
+  --border: rgba(255,255,255,.09);
+  --line: rgba(255,255,255,.09);
+  --text: #e5e7eb;
+  --muted: #a3aab6;
+  --primary: #60a5fa;
+  --primary-text: #60a5fa;
+  --primary-soft: rgba(96,165,250,.12);
+  --on-primary: #ffffff;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59,130,246,.16);
+  --accent-text: #93c5fd;
+  --on-accent: #0b1220;
+  --danger: #fc8181;
+  --danger-soft: rgba(252,129,129,.14);
+  --on-danger: #1f0707;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-hi: 0 10px 28px -6px rgba(0,0,0,.6);
+  --glow: 0 0 0 1px rgba(96,165,250,.45), 0 0 20px rgba(96,165,250,.35);
+}:root[data-theme=light]{color-scheme:light}
+:root {
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-22: 22px;
+  --space-72: 72px;
+  --radius: 2px;
+  --radius-sm: 2px;
+  --radius-bar: 1px;
+  --radius-round: 50%;
+  --radius-pill: 999px;
+  --sidebar-width: 232px;
+  --control-height: 36px;
+  --avatar-size: 34px;
+  --dialog-width: 420px;
+  --menu-min-width: 200px;
+  --icon-size: 18px;
+  --dur: 150ms;
+  --dur-bar: 1000ms;
+  --stagger-step: 60ms;
+  --toast-hold: 2200ms;
+  --ease: cubic-bezier(.2,0,0,1);
+  --blur: 16px;
+  --blur-scrim: 4px;
+  --blur-blob: 80px;
+  --blob-opacity: 0.35;
+  --font-sans: "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
+}
+.text-stat { font-family: var(--font-sans); font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.text-title-lg { font-family: var(--font-sans); font-size: 18px; line-height: 1.35; font-weight: 700; }
+.text-title { font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-weight: 700; }
+.text-body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; font-weight: 400; }
+.text-body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; font-weight: 600; }
+.text-label { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; font-weight: 600; }
+.text-small { font-family: var(--font-sans); font-size: 12px; line-height: 1.5; font-weight: 600; }
+.text-caption { font-family: var(--font-sans); font-size: 12px; line-height: 1.5; font-weight: 400; }
+.text-micro { font-family: var(--font-sans); font-size: 11px; line-height: 1.6; font-weight: 700; }
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:400 14px/1.5 var(--font-sans);color:var(--text);background:var(--bg);overflow-x:clip}
+body::before,body::after{content:"";position:fixed;width:46vw;height:46vw;border-radius:50%;filter:blur(80px);opacity:.35;z-index:-1}
+body::before{background:var(--blob-1);top:-12vw;left:-8vw}body::after{background:var(--blob-2);bottom:-16vw;right:-8vw}
+h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}
+.m{color:var(--muted)}.n{font-variant-numeric:tabular-nums}.sp{flex:1}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+svg.i{width:18px;height:18px;fill:currentColor;flex:none}
+.pick{padding:16px 22px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.pick p{max-width:80ch}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);background:var(--glass);border-radius:2px}
+.seg button{border:0;background:none;height:36px;padding:0 14px;font-weight:600;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true],.nav button[aria-current=page]{background:var(--primary-soft);color:var(--primary-text)}
+.btn{height:36px;padding:0 14px;border:1px solid var(--border);border-radius:2px;background:var(--solid);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:box-shadow .15s}
+.btn:hover,.nav button:hover{box-shadow:var(--glow)}.btn.a{background:var(--accent);color:var(--on-accent);border-color:transparent}.btn.p{background:var(--primary);color:var(--on-primary);border-color:transparent}.btn.t{border-color:transparent;background:none}
+:focus-visible{outline:2px solid var(--primary-text);outline-offset:2px}
+.app{display:grid;min-height:760px}.app.side{grid-template-columns:232px minmax(0,1fr)}.app.list{grid-template-columns:290px minmax(0,1fr)}
+.glass{background:var(--glass);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--border);box-shadow:var(--shadow)}
+.nav{padding:16px 10px;display:flex;flex-direction:column;gap:4px}
+.nav button{border:0;background:none;border-radius:2px;min-height:36px;padding:6px 10px;display:flex;align-items:center;gap:10px;text-align:left;font-weight:600;font-size:13px;cursor:pointer}
+.brand{display:flex;align-items:center;gap:10px;padding:0 10px 14px}.logo{width:34px;height:34px;display:grid;place-items:center;border-radius:2px;color:var(--on-accent);background:linear-gradient(135deg,var(--primary),var(--accent))}
+.top{display:flex;align-items:center;gap:6px;padding:10px 16px;flex-wrap:wrap}.top .brand{padding:0 14px 0 0}.top.nav{flex-direction:row}
+main{padding:16px 22px 28px;display:grid;gap:16px;align-content:start}
+.card{background:var(--solid);border:1px solid var(--border);box-shadow:var(--shadow);border-radius:2px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.chart{display:flex;align-items:flex-end;gap:8px;height:230px;margin-top:16px}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative;text-align:center}
+.plot{position:relative;flex:1;margin-top:22px;display:flex;flex-direction:column;justify-content:flex-end}
+.plot i{display:block}.s-HT{background:var(--primary)}.s-NT{background:color-mix(in srgb,var(--primary) 45%,var(--solid))}.s-N{background:repeating-linear-gradient(45deg,var(--primary) 0 2px,var(--primary-soft) 2px 6px);outline:1px solid var(--primary);outline-offset:-1px}
+.v{position:absolute;top:-22px;left:0;right:0}.prev{position:absolute;left:-2px;right:-2px;height:2px;background:var(--text)}
+.leg{display:flex;gap:16px;flex-wrap:wrap}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:12px;height:12px;display:inline-block}.leg i.l{height:2px;background:var(--text)}
+.bar{height:6px;border-radius:999px;background:var(--primary-soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--primary),var(--accent))}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-size:12px;font-weight:600;color:var(--muted);text-align:left}td,th{padding:8px 10px;border-bottom:1px solid var(--line)}td.r,th.r{text-align:right}tbody tr:hover>td{background:var(--primary-soft)}
+.scroll{overflow-x:auto}.chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:2px;background:var(--primary-soft);color:var(--primary-text);white-space:nowrap}.chip.g{color:var(--muted);background:none;border:1px solid var(--border)}
+.tl{display:flex;margin-top:14px;gap:4px}.tl>div{padding:10px 12px;border-radius:2px;background:var(--primary-soft)}.tl .old{background:none;border:1px solid var(--border)}
+.f{display:grid;gap:4px}.f>span{font-size:13px;font-weight:600}.f input,.f select,.in{height:36px;border:1px solid transparent;border-radius:2px;background:var(--primary-soft);padding:0 10px;width:100%}
+.f input:focus,.in:focus{outline:0;border-color:var(--primary-text);box-shadow:var(--glow)}.in{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.in.bad{background:var(--danger-soft);border-color:var(--danger)}
+.e{display:grid;grid-template-columns:minmax(150px,1fr) 120px 150px minmax(190px,1.2fr);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.msg{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:600}.msg.ok{color:var(--primary-text)}.msg.w{color:var(--accent-text)}.msg.x{color:var(--danger)}
+dialog{width:min(520px,94vw);border:1px solid var(--border);border-radius:2px;background:var(--overlay-strong);color:var(--text);box-shadow:var(--shadow-hi);padding:22px}dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+#toast{position:fixed;right:22px;bottom:22px;padding:10px 16px;opacity:0;transition:opacity .25s;pointer-events:none}#toast.on{opacity:1}
+@media(max-width:1000px){.app.side,.app.list{grid-template-columns:minmax(0,1fr)}.nav{flex-direction:row;flex-wrap:wrap}.stats{grid-template-columns:1fr 1fr}.two{grid-template-columns:minmax(0,1fr)}.e{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){main{padding:12px}.col .v{display:none}.chart{gap:4px}.g2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><header class="pick"><div class="row"><h1 class="text-title-lg">powerCon: drei Entwürfe</h1><div class="seg" role="group" aria-label="Entwurf"><button data-v="A">A Übersicht zuerst</button><button data-v="B">B Stromkreis zuerst</button><button data-v="C">C Ablesen zuerst</button></div><span class="m text-caption">Beispieldaten</span></div><p id="desc" class="m"></p></header><div id="app"></div><dialog id="dlg" aria-labelledby="dt"><h2 class="text-title-lg" id="dt"></h2><div class="g2" id="df"></div><div class="row"><span class="sp"></span><button class="btn t" data-close>Abbrechen</button><button class="btn p" data-close="1">Zähler wechseln</button></div></dialog><div id="toast" class="glass" role="status"></div><script>{
+const IC={"flash":"M7,2H17L13.5,9H17L10,22V14H7V2M9,4V12H12V14.66L14,11H10.24L13.76,4H9Z","view":"M19,5V7H15V5H19M9,5V11H5V5H9M19,13V19H15V13H19M9,17V19H5V17H9M21,3H13V9H21V3M11,3H3V13H11V3M21,11H13V21H21V11M11,15H3V21H11V15Z","pen":"M14.06,9L15,9.94L5.92,19H5V18.08L14.06,9M17.66,3C17.41,3 17.15,3.1 16.96,3.29L15.13,5.12L18.88,8.87L20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18.17,3.09 17.92,3 17.66,3M14.06,6.19L3,17.25V21H6.75L17.81,9.94L14.06,6.19Z","meter":"M21 11C21 6.03 16.97 2 12 2S3 6.03 3 11C3 14.92 5.5 18.24 9 19.5V22H11V19.94C11.33 20 11.66 20 12 20S12.67 20 13 19.94V22H15V19.5C18.5 18.24 21 14.92 21 11M12 18C8.14 18 5 14.86 5 11S8.14 4 12 4 19 7.14 19 11 15.86 18 12 18M8 7H16V9H8V7M12.75 10L9.75 13L11 14.25L9.75 15.5L11.25 17L14.25 14L13 12.75L14.25 11.5L12.75 10Z","euro":"M15 18.5C12.5 18.5 10.32 17.08 9.24 15H15L16 13H8.58C8.53 12.67 8.5 12.34 8.5 12S8.53 11.33 8.58 11H15L16 9H9.24C10.32 6.92 12.5 5.5 15 5.5C16.61 5.5 18.09 6.09 19.23 7.07L21 5.3C19.41 3.87 17.3 3 15 3C11.08 3 7.76 5.5 6.5 9H3L2 11H6.06C6 11.33 6 11.66 6 12S6 12.67 6.06 13H3L2 15H6.5C7.76 18.5 11.08 21 15 21C17.31 21 19.41 20.13 21 18.7L19.22 16.93C18.09 17.91 16.62 18.5 15 18.5Z","cog":"M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10M11.25,4L10.88,6.61C9.68,6.86 8.62,7.5 7.85,8.39L5.44,7.35L4.69,8.65L6.8,10.2C6.4,11.37 6.4,12.64 6.8,13.8L4.68,15.36L5.43,16.66L7.86,15.62C8.63,16.5 9.68,17.14 10.87,17.38L11.24,20H12.76L13.13,17.39C14.32,17.14 15.37,16.5 16.14,15.62L18.57,16.66L19.32,15.36L17.2,13.81C17.6,12.64 17.6,11.37 17.2,10.2L19.31,8.65L18.56,7.35L16.15,8.39C15.38,7.5 14.32,6.86 13.12,6.62L12.75,4H11.25Z","plus":"M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z","swap":"M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z","check":"M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z","alert":"M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16","err":"M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z","car":"M19.77,7.23L19.78,7.22L16.06,3.5L15,4.56L17.11,6.67C16.17,7.03 15.5,7.93 15.5,9A2.5,2.5 0 0,0 18,11.5C18.36,11.5 18.69,11.42 19,11.29V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14A2,2 0 0,0 15,12H14V5A2,2 0 0,0 12,3H6A2,2 0 0,0 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.31 20.22,7.68 19.77,7.23M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10M8,18V13.5H6L10,6V11H12L8,18Z","heat":"M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M19 19H5V5H19V19M12 18C15.31 18 18 15.31 18 12S15.31 6 12 6 6 8.69 6 12 8.69 18 12 18M11.25 15.92C10.7 15.82 10.2 15.6 9.75 15.3L11.25 13.8V15.92M12.75 15.92V13.81L14.25 15.31C13.8 15.61 13.3 15.82 12.75 15.92M15.31 14.25L13.81 12.75H15.92C15.82 13.3 15.61 13.8 15.31 14.25M15.92 11.25H13.81L15.31 9.75C15.61 10.2 15.82 10.7 15.92 11.25M12.75 8.08C13.3 8.18 13.8 8.4 14.25 8.7L12.75 10.2V8.08M12 11C12.55 11 13 11.45 13 12S12.55 13 12 13 11 12.55 11 12 11.45 11 12 11M11.25 8.08V10.19L9.75 8.69C10.2 8.39 10.7 8.18 11.25 8.08M8.69 9.75L10.19 11.25H8.08C8.18 10.7 8.39 10.2 8.69 9.75M10.19 12.75L8.69 14.25C8.39 13.81 8.18 13.3 8.07 12.75H10.19Z","home":"M12 5.69L17 10.19V18H15V12H9V18H7V10.19L12 5.69M12 3L2 12H5V20H11V14H13V20H19V12H22","chart":"M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z","db":"M12 3C7.58 3 4 4.79 4 7V17C4 19.21 7.59 21 12 21S20 19.21 20 17V7C20 4.79 16.42 3 12 3M18 17C18 17.5 15.87 19 12 19S6 17.5 6 17V14.77C7.61 15.55 9.72 16 12 16S16.39 15.55 18 14.77V17M18 12.45C16.7 13.4 14.42 14 12 14C9.58 14 7.3 13.4 6 12.45V9.64C7.47 10.47 9.61 11 12 11C14.39 11 16.53 10.47 18 9.64V12.45M12 9C8.13 9 6 7.5 6 7S8.13 5 12 5C15.87 5 18 6.5 18 7S15.87 9 12 9Z"};const i=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+const $=s=>document.querySelector(s),f=(x,d=0)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−'),sum=a=>a.reduce((x,y)=>x+y,0);
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov'],DAYS=[31,28,31,30,31,30,31,31,30,31,30];
+const OB={HT:'1.8.1 HT',NT:'1.8.2 NT',N:'1.8.0 Normal'};
+// Beispieldaten: kWh je Monat, Januar bis November
+const C=[
+{id:'h',name:'Haushalt',ic:'home',meters:[{nr:'EMH 4821 7730',from:'14.03.2016',to:'19.05.2026',end:{HT:48211.4,NT:39120.8}},{nr:'LOG 6605 1182',from:'19.05.2026'}],y26:{HT:[212,188,194,171,163,149,146,152,161,183,201],NT:[118,104,107,92,88,81,79,83,87,99,111]},y25:{HT:[231,204,209,186,172,158,161,166,170,192,214],NT:[112,101,103,90,85,79,80,82,84,95,106]}},
+{id:'w',name:'Wärmepumpe',ic:'heat',meters:[{nr:'EMH 7719 0465',from:'02.09.2021',start:{HT:9120.3,NT:12874.9}}],y26:{HT:[318,274,221,128,61,28,24,25,49,136,248],NT:[402,351,284,167,82,39,33,34,66,178,319]},y25:{HT:[342,301,236,141,66,30,25,26,52,149,266],NT:[388,340,271,160,78,37,32,33,62,169,301]}},
+{id:'g',name:'Wallbox',ic:'car',meters:[{nr:'ISK 3302 9518',from:'11.01.2024',start:{N:1986.2}}],y26:{N:[164,151,172,158,149,141,97,133,156,167,170]},y25:{N:[121,118,130,126,119,112,84,101,124,129,133]}}];
+const P=[{from:'01.01.2025',m0:0,y:25,HT:31.9,NT:26.4,N:30.8,G:11.9},{from:'01.01.2026',y:26,m0:0,HT:33.8,NT:27.9,N:32.7,G:12.9},{from:'01.07.2026',y:26,m0:6,HT:32.6,NT:26.8,N:31.5,G:12.9}];
+const price=(y,m)=>P.filter(p=>p.y===y&&p.m0<=m).at(-1);
+const val=(c,y,m,r,u)=>{const k=(c['y'+y][r]||[])[m]||0;return u==='€'?k*price(y,m)[r]/100:k};
+const month=(cs,y,m,u)=>{const o={HT:0,NT:0,N:0};for(const c of cs)for(const r in o)o[r]+=val(c,y,m,r,u);return o};
+const total=(cs,y,u)=>sum(MON.map((_,m)=>sum(Object.values(month(cs,y,m,u)))+(u==='€'?cs.length*price(y,m).G:0)));
+// Zählerstände zum Monatsende, über den Zählerwechsel hinweg
+const reads=c=>{const R=Object.keys(c.y26),out=[],sw=c.meters.length>1;let mt=c.meters[0],s={};
+ for(const r of R)s[r]=sw?mt.end[r]-sum(c.y26[r].slice(0,4))-Math.round(c.y26[r][4]*19/31):mt.start[r];
+ MON.forEach((_,m)=>{if(sw&&m===4){const p1={},p2={};for(const r of R){p1[r]=Math.round(c.y26[r][4]*19/31);p2[r]=c.y26[r][4]-p1[r]}
+  out.push({d:'19.05.2026',nr:mt.nr,s:{...mt.end},k:sum(Object.values(p1)),t:'Endstand'});mt=c.meters[1];s={};for(const r of R)s[r]=0;out.push({d:'19.05.2026',nr:mt.nr,s:{...s},k:null,t:'Anfangsstand'});for(const r of R)s[r]+=p2[r];out.push({d:'31.05.2026',nr:mt.nr,s:{...s},k:sum(Object.values(p2))})}
+ else{for(const r of R)s[r]+=c.y26[r][m];out.push({d:DAYS[m]+'.'+String(m+1).padStart(2,'0')+'.2026',nr:mt.nr,s:{...s},k:sum(R.map(r=>c.y26[r][m]))})}});return out};
+const S={v:'B',pg:{A:'over',B:'circ',C:'read'},c:'h',u:'kWh',tab:'verlauf',db:'sqlite'};
+const D={A:'Klassische Seitenleiste. Start ist die Übersicht mit Kennzahlen und Diagrammen über alle Stromkreise; jeder Bereich hat eine eigene Seite.',B:'Die Stromkreise stehen links. Rechts liegt alles zu einem Kreis an einem Ort: Zählerhistorie, Verlauf, Ablesungen.',C:'Start ist der Ablese-Rundgang: alle Zähler auf einer Seite, neuen Stand eintippen, Verbrauch und Prüfung erscheinen sofort.'};
+const trend=(a,b)=>{const t=(a/b-1)*100;return (t>=0?'+':'')+f(t,1)+' % zum Vorjahr'};
+const chart=(cs,u)=>{const d=MON.map((_,m)=>month(cs,26,m,u)),pv=MON.map((_,m)=>sum(Object.values(month(cs,25,m,u)))),mx=Math.max(...d.map(x=>sum(Object.values(x))),...pv),has=['HT','NT','N'].filter(r=>d.some(x=>x[r]));
+ return `<div class="chart">${d.map((x,m)=>{const t=sum(Object.values(x));return `<div class="col" title="${MON[m]}: ${f(t)} ${u}, Vorjahr ${f(pv[m])} ${u}"><div class="plot"><span class="v n text-caption m">${f(t)}</span>${has.slice().reverse().map(r=>`<i class="s-${r}" style="height:${x[r]/mx*100}%"></i>`).join('')}<span class="prev" style="bottom:${pv[m]/mx*100}%"></span></div><span class="text-caption m">${MON[m]}</span></div>`}).join('')}</div>
+ <div class="leg text-caption m" style="margin-top:12px">${has.map(r=>`<span><i class="s-${r}"></i>${{HT:'Hochtarif (HT)',NT:'Niedertarif (NT)',N:'Normal'}[r]}</span>`).join('')}<span><i class="l"></i>Vorjahr gesamt</span></div>`};
+const unit=()=>`<div class="seg" role="group" aria-label="Einheit">${['kWh','€'].map(u=>`<button data-u="${u}" aria-pressed="${S.u===u}">${u}</button>`).join('')}</div>`;
+const stats=cs=>{const k=total(cs,26,'kWh'),k5=total(cs,25,'kWh'),e=total(cs,26,'€'),e5=total(cs,25,'€'),nt=sum(MON.map((_,m)=>month(cs,26,m,'kWh').NT)),dd=sum(DAYS);
+ const x=[['Verbrauch',f(k)+' kWh',trend(k,k5)],['Kosten mit Grundpreis',f(e,2)+' €',trend(e,e5)],['Durchschnitt je Tag',f(k/dd,1)+' kWh',f(e/dd,2)+' € je Tag'],nt?['Anteil Niedertarif',f(nt/k*100)+' %',f(nt)+' kWh']:['Kosten je kWh',f(e/k*100,1)+' ct','mit Grundpreis']];
+ return `<div class="stats">${x.map(a=>`<div class="card"><div class="text-label m">${a[0]}</div><div class="text-stat n">${a[1]}</div><div class="text-small m">${a[2]}</div></div>`).join('')}</div>`};
+const over=()=>{const mx=Math.max(...C.map(c=>total([c],26,S.u)));return `<div class="row"><h2 class="text-title-lg">Übersicht</h2><span class="m text-caption">Januar bis November 2026</span><span class="sp"></span>${unit()}</div>${stats(C)}
+<div class="two"><div class="card"><h3 class="text-title">${S.u==='€'?'Arbeitskosten':'Verbrauch'} je Monat</h3>${chart(C,S.u)}</div><div class="card"><h3 class="text-title">Verteilung auf die Stromkreise</h3>${C.map(c=>{const t=total([c],26,S.u);return `<div style="margin-top:18px"><div class="row" style="margin-bottom:6px">${i(c.ic)}<span class="text-body-strong">${c.name}</span><span class="sp"></span><span class="n">${f(t)} ${S.u}</span></div><div class="bar"><i style="width:${t/mx*100}%"></i></div><div class="text-caption m">${trend(t,total([c],25,S.u))}</div></div>`}).join('')}</div></div>`};
+const circ=()=>{const c=C.find(x=>x.id===S.c),R=Object.keys(c.y26),rd=reads(c);
+ const pick=S.v==='B'?'':`<div class="seg" role="group" aria-label="Stromkreis">${C.map(x=>`<button data-c="${x.id}" aria-pressed="${x.id===S.c}">${x.name}</button>`).join('')}</div>`;
+ const tabs={verlauf:()=>`<div class="row"><h3 class="text-title">${S.u==='€'?'Arbeitskosten':'Verbrauch'} je Monat</h3><span class="sp"></span>${unit()}</div>${chart([c],S.u)}`,
+ stand:()=>`<div class="scroll"><table><thead><tr><th>Datum</th><th>Zähler</th>${R.map(r=>`<th class="r">${OB[r]}</th>`).join('')}<th class="r">Verbrauch</th><th></th></tr></thead><tbody>${rd.slice().reverse().map(x=>`<tr><td>${x.d}</td><td>${x.nr}</td>${R.map(r=>`<td class="r">${f(x.s[r],1)}</td>`).join('')}<td class="r">${x.k==null?'':f(x.k)+' kWh'}</td><td>${x.t?`<span class="chip">${x.t}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`};
+ return `${pick}<div class="row"><h2 class="text-title-lg">${c.name}</h2><span class="chip g">${R.length>1?'HT/NT: 1.8.1 und 1.8.2':'Normal: 1.8.0'}</span><span class="sp"></span><button class="btn" data-dlg>${i('swap')}Zähler wechseln…</button>${S.v==='B'?`<button class="btn a" data-p="read">${i('pen')}Ablesen</button>`:''}</div>
+ ${stats([c])}<div class="card"><h3 class="text-title">Zähler in diesem Stromkreis</h3><div class="tl">${c.meters.map((m,k)=>`<div class="${m.to?'old':''}" style="flex:${m.to?1:1.4}"><div class="text-body-strong">${m.nr}</div><div class="text-caption m">${m.from} bis ${m.to||'heute'}</div>${m.to?`<div class="text-caption m n">Endstand ${R.map(r=>r+' '+f(m.end[r],1)).join(', ')}</div>`:'<span class="chip">Aktiv</span>'}</div>`).join('')}</div>${c.meters.length>1?'<p class="text-caption m" style="margin-top:10px">Der Verbrauch läuft über den Wechsel hinweg weiter: alter Zähler bis zum Endstand, neuer ab dem Anfangsstand.</p>':''}</div>
+ <div class="card"><div class="seg" role="group" aria-label="Ansicht" style="margin-bottom:14px">${[['verlauf','Verlauf'],['stand','Ablesungen']].map(t=>`<button data-t="${t[0]}" aria-pressed="${S.tab===t[0]}">${t[1]}</button>`).join('')}</div>${tabs[S.tab]()}</div>`};
+const pre={hHT:142,hNT:78,wHT:1190,gN:-40};
+const read=()=>`<div class="row"><h2 class="text-title-lg">Ablesen</h2><span class="m text-caption">Letzte Ablesung am 30.11.2026, vor 21 Tagen</span><span class="sp"></span><label class="row"><span class="text-label">Datum</span><input class="in" style="width:130px" value="21.12.2026" aria-label="Ablesedatum"></label><button class="btn a" data-save>${i('check')}<span id="cnt">Ablesungen speichern</span></button></div>
+${C.map(c=>{const l=reads(c).at(-1),mt=c.meters.at(-1);return `<div class="card"><div class="row" style="margin-bottom:8px">${i(c.ic)}<h3 class="text-title">${c.name}</h3><span class="m text-caption">Zähler ${mt.nr}</span></div>${Object.keys(c.y26).map(r=>{const id=c.id+r,q=pre[id];return `<div class="e"><label for="r${id}" class="text-body-strong">${OB[r]}</label><span class="m n">zuletzt ${f(l.s[r],1)}</span><input class="in" id="r${id}" inputmode="decimal" autocomplete="off" placeholder="Neuer Stand" data-last="${l.s[r]}" data-avg="${c.y26[r][10]/30}" value="${q?f(l.s[r]+q,1):''}"><span class="msg" id="m${id}" aria-live="polite"></span></div>`}).join('')}</div>`}).join('')}`;
+const check=()=>{let n=0;document.querySelectorAll('.in[data-last]').forEach(el=>{const o=$('#m'+el.id.slice(1)),raw=el.value.trim(),x=Number(raw.replace(/\./g,'').replace(',','.')),d=x-el.dataset.last,a=d/21;let k='',t='',g='';
+ if(raw){if(!Number.isFinite(x)){k='x';g='err';t='Bitte eine Zahl eingeben, zum Beispiel 1.234,5'}else if(d<0){k='x';g='err';t='Kleiner als der letzte Stand. Zähler gewechselt?'}else if(a>el.dataset.avg*2.5){k='w';g='alert';t='Warnung: '+f(d,1)+' kWh, '+f(a/el.dataset.avg,1)+'-mal so viel wie üblich';n++}else{k='ok';g='check';t=f(d,1)+' kWh, '+f(a,1)+' kWh je Tag';n++}}
+ o.className='msg '+k;o.innerHTML=t?i(g)+'<span>'+t+'</span>':'';el.classList.toggle('bad',k==='x')});const b=$('#cnt');if(b)b.textContent=n===1?'1 Ablesung speichern':n+' Ablesungen speichern'};
+const prices=()=>`<div class="row"><h2 class="text-title-lg">Strompreise</h2><span class="sp"></span><button class="btn" data-demo>${i('plus')}Zeitraum anlegen…</button></div><div class="card scroll"><table><thead><tr><th>Gültig ab</th><th>Gültig bis</th><th class="r">HT ct/kWh</th><th class="r">NT ct/kWh</th><th class="r">Normal ct/kWh</th><th class="r">Grundpreis €/Monat</th></tr></thead><tbody>${P.map((p,k)=>`<tr><td>${p.from}</td><td>${['31.12.2025','30.06.2026','offen'][k]}</td><td class="r">${f(p.HT,2)}</td><td class="r">${f(p.NT,2)}</td><td class="r">${f(p.N,2)}</td><td class="r">${f(p.G,2)}</td></tr>`).reverse().join('')}</tbody></table></div><p class="text-caption m">Der Grundpreis gilt im Entwurf je Stromkreis. Kosten werden je Zeitraum mit dem damals gültigen Preis berechnet.</p>`;
+const sett=()=>`<h2 class="text-title-lg">Einstellungen</h2><div class="card"><h3 class="text-title">Speicherort</h3><div class="seg" role="group" aria-label="Speicherort" style="margin:12px 0">${[['sqlite','Lokal (SQLite)'],['my','MySQL / MariaDB'],['pg','PostgreSQL']].map(d=>`<button data-db="${d[0]}" aria-pressed="${S.db===d[0]}">${d[1]}</button>`).join('')}</div>${S.db==='sqlite'?'<p class="m">Eine Datei auf diesem Computer, ohne Server.</p>':`<div class="g2"><label class="f"><span>Server</span><input value="db.example.org"></label><label class="f"><span>Port</span><input value="${S.db==='pg'?5432:3306}"></label><label class="f"><span>Datenbank</span><input value="strom"></label><label class="f"><span>Benutzer</span><input value="strom"></label><label class="f"><span>Passwort</span><input type="password" placeholder="Im Schlüsselbund des Systems"></label></div><button class="btn" data-demo>Verbindung prüfen</button>`}</div><div class="card"><h3 class="text-title">Sprache</h3><label class="f" style="max-width:260px;margin-top:12px"><span>Anzeigesprache</span><select><option>Wie im System</option><option>Deutsch</option><option>English</option></select></label><p class="text-caption m" style="margin-top:8px">Schrift, Akzentfarbe und hell/dunkel kommen vom System.</p></div>`;
+const PG={over,circ,read,prices,sett},N={over:['view','Übersicht'],read:['pen','Ablesen'],circ:['flash','Stromkreise'],prices:['euro','Strompreise'],sett:['cog','Einstellungen']};
+const nb=(k,l)=>`<button data-p="${k}" ${S.pg[S.v]===k?'aria-current="page"':''}>${i(N[k][0])}${l||N[k][1]}</button>`,brand=`<div class="brand"><span class="logo">${i('meter')}</span><span class="text-title">powerCon</span></div>`;
+const draw=()=>{const pg=S.pg[S.v],body='<main>'+PG[pg]()+'</main>';$('#desc').textContent=D[S.v];document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.v));
+ $('#app').innerHTML=S.v==='A'?`<div class="app side"><nav class="nav glass">${brand}${['over','read','circ','prices','sett'].map(k=>nb(k)).join('')}</nav>${body}</div>`:
+ S.v==='B'?`<div class="app list"><nav class="nav glass">${brand}${C.map(c=>`<button data-c="${c.id}" ${pg==='circ'&&S.c===c.id?'aria-current="page"':''}>${i(c.ic)}<span><span>${c.name}</span><br><span class="text-caption m n">${f(total([c],26,'kWh'))} kWh, ${f(total([c],26,'€'))} €</span></span></button>`).join('')}<button data-demo>${i('plus')}Stromkreis anlegen…</button><span class="sp"></span>${nb('over','Alle Stromkreise')}${nb('prices')}${nb('sett')}</nav>${body}</div>`:
+ `<div class="app" style="grid-template-rows:auto 1fr"><nav class="nav top glass">${brand}${nb('read')}${nb('over','Auswertung')}${nb('circ')}${nb('prices')}${nb('sett')}</nav>${body}</div>`;check()};
+let tt;const toast=t=>{$('#toast').textContent=t;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),2200)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.v)S.v=d.v;else if(d.p)S.pg[S.v]=d.p;else if(d.c){S.c=d.c;S.pg[S.v]='circ'}else if(d.u)S.u=d.u;else if(d.t)S.tab=d.t;else if(d.db)S.db=d.db;
+ else if('dlg'in d){const c=C.find(x=>x.id===S.c),l=reads(c).at(-1),R=Object.keys(c.y26);$('#dt').textContent='Zähler im Stromkreis '+c.name+' wechseln?';$('#df').innerHTML=`<label class="f"><span>Wechsel am</span><input value="21.12.2026"></label><label class="f"><span>Neue Zählernummer</span><input></label>${R.map(r=>`<label class="f"><span>Endstand alt, ${OB[r]}</span><input placeholder="zuletzt ${f(l.s[r],1)}"></label><label class="f"><span>Anfangsstand neu, ${OB[r]}</span><input value="0,0"></label>`).join('')}`;$('#dlg').showModal();return}
+ else if('close'in d){$('#dlg').close();if(d.close)toast('Im Entwurf ohne Funktion');return}else if('save'in d||'demo'in d){toast('Im Entwurf ohne Funktion');return}else return;draw()});
+document.addEventListener('input',e=>{if(e.target.dataset.last)check()});draw();}</script></body></html>
