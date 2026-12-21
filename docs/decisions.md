@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D7)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D8, D9)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -30,9 +30,18 @@ The `rust-app` conventions say "no tokio in the apps". `sqlx` needs an async run
 
 The owner reads the meters once a year, between the beginning and the end of December, with few exceptions. Monthly figures would be made up. A year therefore runs from one annual reading to the next, so its consumption is measured. Calendar years were the alternative; they would estimate up to a month at each end. The rule for the annual reading is in `concept.md`, "Terms"; nothing has to be marked by hand.
 
+## D8 — "Unusually high" is more than three times the average before (2026-12-21)
+
+A new or corrected reading, and the end reading of a replaced meter, is compared per day with everything the circuit used before it, across its meters. The warning needs at least 30 days to compare with. It never refuses a value. The threshold is a guess that should catch a digit too many without warning about a cold winter.
+
+## D9 — Two readings equally close to 31 December: the earlier one counts (2026-12-21)
+
+30 December and 1 January are both one day away. The earlier one lies in the year it closes.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D8, D9 |
 | 2026-12-21 | minor | D7 |
 | 2026-12-21 | new | D1 to D6 |

@@ -11,13 +11,15 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | # | Task | Scope | Status |
 |---|---|---|---|
 | 1 | **Gaps in the `cargo xtask` checks** | Ops | ☐ Open |
-| 2 | **Panic guard of `Session::run` has no test** | Backend | ☐ Open |
+| 2 | **Panic guard of `Session::run` has no test** | Backend | ✅ Done |
 | 3 | **Commands run one at a time** (`src-tauri/src/lib.rs`) | Backend | ☐ Open — confirm intent |
 | 4 | **Missing `frontend/dist` gives a blank window without a message** | Backend | ☐ Open |
 | 5 | **`powercon --version` prints nothing in a Windows release build** | Backend | ☐ Open |
 | 6 | **CSP allows inline styles** | Frontend | ☐ Open — confirm intent |
 | 7 | **Frontend rules nothing enforces** | Frontend | ☐ Open |
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
+| 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ☐ Open — confirm intent |
+| 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
 
 ---
 
@@ -38,13 +40,13 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Blocked on:** nothing
 
 <a id="2"></a>
-## 2. Panic guard of `Session::run` has no test — ☐ Open
+## 2. Panic guard of `Session::run` has no test — ✅ Done
 
 **What happens.** `Session::run` (`crates/engine/src/lib.rs`) turns an escaped panic into `Error::Panic`, but no test proves it. The registry is static, so a test cannot add a panicking command.
 
 **How it was found.** Code review of M0.
 
-**Blocked on:** nothing; fits M1, when the registry grows.
+**Done** 2026-12-21: `a_panic_is_an_error_and_undoes_the_command` in `crates/engine/src/lib.rs`.
 
 <a id="3"></a>
 ## 3. Commands run one at a time — ☐ Open — confirm intent
@@ -102,3 +104,36 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **How it was found.** `npm audit` on 2026-12-21.
 
 **Blocked on:** a newer `@vue/test-utils`
+
+<a id="9"></a>
+## 9. Reading years with a gap or only a few days mislead — ☐ Open — confirm intent
+
+**What happens.** Two cases in `reading_years` that `docs/concept.md` does not cover:
+
+- A circuit may have days without a meter, for example when the old one was removed in March and the new one installed in June. These days count for kWh per day and the value converted to 365 days, so both are too low, without a hint.
+- A circuit that starts on 28 December and is read on 2 January gets a reading year of five days, converted to 365 days.
+
+**How it was found.** Code and security review of M1, by reading.
+
+**Blocked on:** nothing; decide before "Verlauf" in M3 shows these figures.
+
+<a id="10"></a>
+## 10. Small findings from the reviews of M1 — ☐ Open
+
+**What happens.**
+
+- Read-only commands (`circuit.list`, `circuit.show`, `consumption.years`) take the write lock too (`Store::begin`), so they wait up to five seconds for another powerCon that is writing, then fail.
+- `Split::total` and the sums in `crates/model/src/consumption.rs` are plain `i64` additions. An overflow needs millions of meters in one circuit.
+- `circuit.show` shows stored data without `model::check`; in a database changed by hand, only the next change or evaluation reports the error.
+- Circuit names and meter numbers may occur twice. For meters that is wanted (roll-over), for circuits nobody decided it.
+- No cap on the number of circuits, meters and readings; `Tx::meters` runs one query per meter. Look again with M4.
+- The database file gets the default permissions, so other local users may be able to read it; `trusted_schema` is left on.
+- The command line takes its params as arguments, which other local users can see in the process list. Matters once a command takes a secret (M4).
+- `reading.change` warns about the consumption up to the changed reading, not about the one after it.
+- Several readings on one day count as one day each in the average of the warning.
+- `hostile_params_never_panic` runs all commands on one database, so later calls meet fewer records.
+- The error for a bad name does not say whether the circuit or the meter number is meant.
+
+**How it was found.** Code and security review of M1, by reading.
+
+**Blocked on:** nothing

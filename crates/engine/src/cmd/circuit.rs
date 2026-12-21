@@ -1,0 +1,90 @@
+use powercon_model::clean_name;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::params;
+use crate::{CommandSpec, Error, Session};
+
+pub const LIST: CommandSpec = CommandSpec { id: "circuit.list", label: "List the circuits", params: "", run: list };
+pub const SHOW: CommandSpec = CommandSpec {
+    id: "circuit.show",
+    label: "Show a circuit with its meters and readings",
+    params: "circuit: id",
+    run: show,
+};
+pub const CREATE: CommandSpec =
+    CommandSpec { id: "circuit.create", label: "Create a circuit", params: "name: text", run: create };
+pub const RENAME: CommandSpec =
+    CommandSpec { id: "circuit.rename", label: "Rename a circuit", params: "circuit: id; name: text", run: rename };
+pub const DELETE: CommandSpec = CommandSpec {
+    id: "circuit.delete",
+    label: "Delete a circuit with its meters and readings",
+    params: "circuit: id; confirm?: true — needed when it has meters",
+    run: delete,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Id {
+    pub circuit: i64,
+}
+
+fn list(s: &mut Session, _: &Value) -> Result<Value, Error> {
+    let circuits = s.store()?.begin()?.circuits()?;
+    Ok(circuits.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect())
+}
+
+fn show(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    let Id { circuit } = params(p)?;
+    let mut tx = s.store()?.begin()?;
+    Ok(json!({ "id": circuit, "name": tx.circuit_name(circuit)?, "meters": tx.meters(circuit)? }))
+}
+
+fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        name: String,
+    }
+    let p: Params = params(p)?;
+    let mut tx = s.store()?.begin()?;
+    let id = tx.insert_circuit(clean_name(&p.name)?)?;
+    tx.commit()?;
+    Ok(json!({ "id": id }))
+}
+
+fn rename(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        circuit: i64,
+        name: String,
+    }
+    let p: Params = params(p)?;
+    let mut tx = s.store()?.begin()?;
+    tx.circuit_name(p.circuit)?;
+    tx.rename_circuit(p.circuit, clean_name(&p.name)?)?;
+    tx.commit()?;
+    Ok(Value::Null)
+}
+
+fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        circuit: i64,
+        #[serde(default)]
+        confirm: bool,
+    }
+    let p: Params = params(p)?;
+    let mut tx = s.store()?.begin()?;
+    let name = tx.circuit_name(p.circuit)?;
+    let meters = tx.meters(p.circuit)?;
+    if !p.confirm && !meters.is_empty() {
+        let readings = meters.iter().map(|m| m.readings.len()).sum();
+        return Err(Error::Confirm { name, meters: meters.len(), readings });
+    }
+    tx.delete_circuit(p.circuit)?;
+    tx.commit()?;
+    Ok(Value::Null)
+}

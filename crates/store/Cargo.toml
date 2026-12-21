@@ -8,3 +8,13 @@ description = "powerCon L1: storage of the model in a database"
 
 [lints]
 workspace = true
+
+[dependencies]
+powercon-model = { workspace = true }
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "runtime-tokio", "sqlite-bundled", "time"] }
+thiserror = { workspace = true }
+time = { workspace = true }
+tokio = { version = "1", features = ["rt", "time"] }
+
+[dev-dependencies]
+tempfile = "3"

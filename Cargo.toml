@@ -10,11 +10,15 @@ rust-version = "1.95"
 publish = false
 
 [workspace.dependencies]
+powercon-model = { path = "crates/model" }
+powercon-store = { path = "crates/store" }
 powercon-engine = { path = "crates/engine" }
 powercon-shell = { path = "src-tauri" }
 
 thiserror = "2"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+time = { version = "0.3", features = ["serde-human-readable", "macros"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -8,3 +8,11 @@ description = "powerCon L0: circuits, meters, readings, prices and all calculati
 
 [lints]
 workspace = true
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

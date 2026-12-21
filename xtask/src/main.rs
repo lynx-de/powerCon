@@ -41,6 +41,12 @@ fn cli() -> Result<(), String> {
     run("build cli", &["build", "--quiet", "-p", "powercon-cli"])?;
     let target = std::env::var("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|_| root().join("target"));
     let exe = target.join("debug").join(if cfg!(windows) { "powercon-cli.exe" } else { "powercon-cli" });
+    // Never the user's own data.
+    let data = target.join("xtask-cli-data");
+    match std::fs::remove_dir_all(&data) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{}: {e}", data.display())),
+        _ => {}
+    }
     // (args, exit ok, expected text in stdout or stderr)
     let checks: &[(&[&str], bool, &str)] = &[
         (&["--version"], true, concat!("powercon-cli ", env!("CARGO_PKG_VERSION"))),
@@ -49,10 +55,45 @@ fn cli() -> Result<(), String> {
         (&["bogus"], false, "powercon-cli: "),
         (&["run", "nope"], false, "powercon-cli: unknown command"),
         (&["run", "app.version", "{"], false, "powercon-cli: params are not JSON"),
+        // A meter replaced within a reading year: 1800 kWh on the old one, 1200 HT and 650 NT on the new one.
+        (&["run", "circuit.create", r#"{"name": "Haushalt"}"#], true, "\"id\": 1"),
+        (
+            &[
+                "run",
+                "meter.create",
+                r#"{"circuit": 1, "number": "A", "installed": "2024-12-31", "start": {"1.8.0": 1000000}}"#,
+            ],
+            true,
+            "\"id\": 1",
+        ),
+        (
+            &[
+                "run",
+                "meter.replace",
+                r#"{"circuit": 1, "date": "2025-07-01", "end": {"1.8.0": 2800000}, "number": "B", "start": {"1.8.1": 0, "1.8.2": 0}}"#,
+            ],
+            true,
+            "\"id\": 2",
+        ),
+        (
+            &[
+                "run",
+                "reading.create",
+                r#"{"meter": 2, "date": "2025-12-31", "values": {"1.8.1": 1200000, "1.8.2": 650000}}"#,
+            ],
+            true,
+            "\"unusually_high\": null",
+        ),
+        (&["run", "consumption.years", r#"{"circuit": 1}"#], true, "\"total\": 3650000"),
+        (&["run", "circuit.delete", r#"{"circuit": 1}"#], false, "2 meter(s) and 1 reading(s)"),
     ];
     for (args, ok, expect) in checks {
         eprintln!("== cli {}", args.join(" "));
-        let out = Command::new(&exe).args(*args).output().map_err(|e| format!("{}: {e}", exe.display()))?;
+        let out = Command::new(&exe)
+            .args(*args)
+            .env("POWERCON_DATA_DIR", &data)
+            .output()
+            .map_err(|e| format!("{}: {e}", exe.display()))?;
         let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         if out.status.success() != *ok || !text.contains(expect) {
             return Err(format!(

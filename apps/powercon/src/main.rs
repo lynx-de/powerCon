@@ -17,7 +17,8 @@ fn main() -> ExitCode {
         println!("powercon {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    match powercon_shell::run_app(powercon_engine::Session::default()) {
+    let session = powercon_engine::Session::open().map_err(|e| e.to_string());
+    match session.and_then(powercon_shell::run_app) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("powercon: {e}");

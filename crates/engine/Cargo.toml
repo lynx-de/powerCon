@@ -10,5 +10,13 @@ description = "powerCon L2: Session and the command registry behind the window a
 workspace = true
 
 [dependencies]
-thiserror = { workspace = true }
+powercon-model = { workspace = true }
+powercon-store = { workspace = true }
+dirs = "7"
+serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

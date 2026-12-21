@@ -1,7 +1,7 @@
 //! `powercon-cli`: runs the commands of the registry without a window.
 //!
 //!   powercon-cli --version
-//!   powercon-cli commands              list command ids
+//!   powercon-cli commands              list command ids with their params
 //!   powercon-cli run <id> [<json>]     run a command, print its result as JSON
 #![deny(
     clippy::unwrap_used,
@@ -15,7 +15,7 @@
 use std::io::Write;
 use std::process::ExitCode;
 
-use powercon_engine::{Session, commands};
+use powercon_engine::{CommandSpec, Session, commands};
 use serde_json::Value;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
@@ -38,7 +38,7 @@ fn run(id: &str, params: Option<&str>) -> ExitCode {
         Some(Ok(v)) => v,
         Some(Err(e)) => return fail(format!("params are not JSON: {e}")),
     };
-    match Session::default().run(id, &params) {
+    match Session::open().and_then(|mut s| s.run(id, &params)) {
         Ok(v) => out(format_args!("{v:#}")),
         Err(e) => fail(e),
     }
@@ -50,7 +50,11 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["--version"] => out(concat!("powercon-cli ", env!("CARGO_PKG_VERSION"))),
         ["commands"] => {
-            out(commands().iter().map(|c| format!("{:<20} {}", c.id, c.label)).collect::<Vec<_>>().join("\n"))
+            let line = |c: &CommandSpec| {
+                let params = if c.params.is_empty() { String::new() } else { format!("\n{:<20}   {}", "", c.params) };
+                format!("{:<20} {}{params}", c.id, c.label)
+            };
+            out(commands().iter().map(line).collect::<Vec<_>>().join("\n"))
         }
         ["run", id] => run(id, None),
         ["run", id, params] => run(id, Some(params)),
