@@ -1,17 +1,17 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** new
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M0 done)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M0
+**Next:** M1
 
 ## M0: Repo skeleton
 
-- [ ] Cargo workspace with `model`, `store`, `engine`, `src-tauri`, `apps/powercon`, `apps/powercon-cli`, `xtask`
-- [ ] `frontend` with Vue, Vuetify, the rust-ui design system and `vue-i18n` (German, English)
-- [ ] `cargo xtask ci` with formatting, clippy, tests, layers, assets, CLI check and frontend checks
-- [ ] `CLAUDE.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `ATTRIBUTION.md`, `docs/architecture.md`
+- [x] Cargo workspace with `model`, `store`, `engine`, `src-tauri`, `apps/powercon`, `apps/powercon-cli`, `xtask`
+- [x] `frontend` with Vue, Vuetify, the rust-ui design system and `vue-i18n` (German, English)
+- [x] `cargo xtask ci` with formatting, clippy, tests, layers, assets, CLI check and frontend checks
+- [x] `CLAUDE.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `ATTRIBUTION.md`, `docs/architecture.md`
 
 **Done when:** an empty window in our design opens in both languages and `powercon-cli --version` runs.
 
@@ -75,10 +75,12 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 | M0: workspace, empty window in German and English, command line, `cargo xtask ci` |
 | 2026-12-21 | Concept, layout and roadmap |
 
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M0 done |
 | 2026-12-21 | new | M0 to M5 |

@@ -1,0 +1,10 @@
+[package]
+name = "powercon-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "powerCon L0: circuits, meters, readings, prices and all calculations; no I/O"
+
+[lints]
+workspace = true

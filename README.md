@@ -1,0 +1,19 @@
+# powerCon
+
+Records electricity meter readings and shows what was used and what it cost, also when a meter is replaced. German and English, for Linux, macOS and Windows.
+
+In development: the skeleton stands, see [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
+
+## Build
+
+Needs Rust 1.95, Node.js 22 and on Linux WebKitGTK (`webkit2gtk-4.1`, with development files).
+
+```sh
+cargo xtask frontend                       # the window's frontend, embedded by the app
+cargo run -p powercon                      # window
+cargo run -p powercon-cli -- commands      # command line
+```
+
+## Develop
+
+`cargo xtask ci` before every commit. Rules: [CLAUDE.md](CLAUDE.md). Decisions: [docs/decisions.md](docs/decisions.md). Architecture: [docs/architecture.md](docs/architecture.md).

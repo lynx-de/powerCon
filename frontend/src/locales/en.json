@@ -1,0 +1,5 @@
+{
+  "empty": "No circuit created yet",
+  "version": "Version {version}",
+  "failed": "The command failed: {error}"
+}

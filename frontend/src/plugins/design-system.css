@@ -1,0 +1,188 @@
+/* Design system "rust-ui" mapped onto Vuetify. Imported after 'vuetify/styles' and tokens.css (see vuetify.ts).
+   All values come from tokens.css; never hard-code colours here or in components.
+   Deliberately NOT in a @layer: Vuetify 4 puts all its CSS in layers, so these rules win without !important. */
+
+:root {
+  --v-font-body: var(--font-sans);
+  --v-font-heading: var(--font-sans);
+}
+
+/* Page: bg plus two muted accent blobs (from rust-ui bundle.css), so the glass layers have something to blur. */
+body { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; transition: background .4s, color .4s; }
+.v-application { background: transparent; font-family: var(--font-sans); }
+body::before, body::after { content: ""; position: fixed; width: 46vw; height: 46vw; border-radius: 50%; filter: blur(var(--blur-blob)); opacity: var(--blob-opacity); z-index: -1; pointer-events: none; transition: background .4s; }
+body::before { background: var(--blob-1); top: -12vw; left: -8vw; animation: ru-drift 18s ease-in-out infinite alternate; }
+body::after { background: var(--blob-2); bottom: -16vw; right: -8vw; animation: ru-drift 22s ease-in-out infinite alternate-reverse; }
+@keyframes ru-drift { to { transform: translate(6vw, 4vw) scale(1.1); } }
+
+/* Corners: everything 2px. Round only for status dots, radios and switch/slider knobs; pills only for switch, slider and progress tracks. */
+.v-btn, .v-btn-group, .v-card, .v-sheet, .v-field, .v-chip, .v-alert, .v-avatar, .v-list-item,
+.v-menu > .v-overlay__content, .v-tooltip > .v-overlay__content, .v-snackbar__wrapper,
+.v-expansion-panel, .v-table, .v-tab, .v-badge__badge, .v-selection-control .v-checkbox-btn .v-icon {
+  border-radius: var(--radius);
+}
+.v-tab .v-tab__slider { height: 2px; border-radius: var(--radius-bar); }
+
+/* Content surfaces: opaque solid, 1px border, flat shadow. */
+.v-card, .v-table, .v-data-table { background: var(--solid); border: 1px solid var(--border); box-shadow: var(--shadow); }
+
+/* Glass: chrome that floats over content (sidebar, top bar, toast). */
+.v-app-bar.v-toolbar, .v-navigation-drawer, .v-snackbar__wrapper {
+  background: var(--glass);
+  backdrop-filter: blur(var(--blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.v-snackbar__wrapper { box-shadow: var(--shadow-hi); }
+/* Overlay: menus and popovers (82 %). Dialog: overlay-strong (94 %), read and decided there. */
+.v-menu > .v-overlay__content > :is(.v-list, .v-card, .v-sheet),
+.v-dialog > .v-overlay__content > :is(.v-card, .v-sheet) {
+  background: var(--overlay);
+  backdrop-filter: blur(var(--blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.4);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-hi);
+  color: var(--text);
+}
+.v-menu > .v-overlay__content { min-width: var(--menu-min-width); }
+.v-dialog > .v-overlay__content > :is(.v-card, .v-sheet) { background: var(--overlay-strong); padding: var(--space-22); }
+.v-overlay__scrim { background: var(--scrim); opacity: 1; backdrop-filter: blur(var(--blur-scrim)); -webkit-backdrop-filter: blur(var(--blur-scrim)); }
+
+/* Fallback when blur is slow (WebKitGTK) or missing: <html class="ru-no-blur"> makes every glass surface opaque and drops the blobs. */
+.ru-no-blur :is(.v-app-bar.v-toolbar, .v-navigation-drawer, .v-snackbar__wrapper,
+  .v-menu > .v-overlay__content > :is(.v-list, .v-card, .v-sheet), .v-dialog > .v-overlay__content > :is(.v-card, .v-sheet), .v-overlay__scrim) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ru-no-blur :is(.v-app-bar.v-toolbar, .v-navigation-drawer, .v-snackbar__wrapper,
+  .v-menu > .v-overlay__content > :is(.v-list, .v-card, .v-sheet), .v-dialog > .v-overlay__content > :is(.v-card, .v-sheet)) {
+  background: var(--solid);
+}
+.ru-no-blur body::before, .ru-no-blur body::after { display: none; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :is(.v-app-bar.v-toolbar, .v-navigation-drawer, .v-snackbar__wrapper,
+    .v-menu > .v-overlay__content > :is(.v-list, .v-card, .v-sheet), .v-dialog > .v-overlay__content > :is(.v-card, .v-sheet)) {
+    background: var(--solid);
+  }
+}
+
+/* Buttons: default = solid with border; coloured (primary, accent, error) without. */
+.v-btn { font-weight: 600; letter-spacing: 0; text-transform: none; }
+.v-btn--variant-flat:not([class*="bg-"]) { background: var(--solid); color: var(--text); }
+.v-btn--variant-flat[class*="bg-"] { border-color: transparent; }
+
+/* Hover = glow, never a lift. Rows, menu items and ghost buttons get primary-soft instead. */
+.v-btn, .v-card--link, .v-list-item--link, .v-chip--link, .v-field {
+  transition: box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.v-btn:not(.v-btn--disabled, .v-btn--variant-text):hover, .v-card--link:hover, .v-navigation-drawer .v-list-item--link:hover {
+  box-shadow: var(--glow);
+}
+.v-btn--variant-text:not(.v-btn--disabled):hover, .v-menu .v-list-item--link:hover, .v-table tbody tr:hover > td {
+  background: var(--primary-soft);
+}
+.v-btn:active { transform: scale(.97); }
+.v-list-item--active { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+
+/* Inputs: tinted primary-soft without border; hover 30 % primary border; focus primary-text border plus glow; error danger. */
+.v-field--variant-outlined { background: var(--primary-soft); }
+.v-field--variant-outlined .v-field__outline { --v-field-border-opacity: 0; }
+.v-field--variant-outlined:hover .v-field__outline { --v-field-border-opacity: .3; color: var(--primary); }
+.v-field--variant-outlined.v-field--focused .v-field__outline { --v-field-border-opacity: 1; color: var(--primary-text); }
+.v-field--focused { box-shadow: var(--glow); }
+.v-field--error { background: var(--danger-soft); }
+.v-field--error .v-field__outline { --v-field-border-opacity: 1; color: var(--danger); }
+
+/* Tables: head small/muted, tabular numbers. */
+.v-table thead th { font-size: 12px; font-weight: 600; color: var(--muted); }
+.v-table td { font-variant-numeric: tabular-nums; }
+
+/* Progress and slider fill: the one gradient, primary -> accent. */
+.v-progress-linear__determinate, .v-slider-track__fill { background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.v-progress-linear__determinate { transition: width calc(4 * var(--dur)) var(--ease); }
+
+/* Focus: always visible. */
+:focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+
+/* Motion (owner, 2026-12-21): everything that appears, leaves or changes is animated. Enter is slower than
+   leave; transform, opacity and a small blur only (never backdrop-filter). Spring only for indicators, marks and badges. */
+:root {
+  --dur-in: 440ms; --dur-out: 240ms; --dur-move: 520ms; --dur-text: 340ms; --dur-roll: 900ms; --dur-moment: 1200ms;
+  --ease-out: cubic-bezier(.2,.9,.2,1); --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --stagger-list: 45ms; --rise-blur: 6px;
+}
+.ru-no-blur { --rise-blur: 0px; }
+.ru-no-blur :is(.ru-list-enter-from, .ru-list-leave-to, .ru-text-enter-from, .ru-text-leave-to) { filter: none; }
+/* Menu: from the corner. Dialog ("Modal"): 94 % and 8px lower. */
+.ru-pop-enter-active { transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-out) var(--ease-out); transform-origin: top right; }
+.ru-pop-leave-active { transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); transform-origin: top right; }
+.ru-pop-enter-from, .ru-pop-leave-to { opacity: 0; transform: scale(.92) translateY(-6px); }
+.ru-modal-enter-active { transition: opacity var(--dur-out) var(--ease-out), transform var(--dur-out) var(--ease-out); }
+.ru-modal-leave-active { transition: opacity calc(1.3 * var(--dur)) var(--ease), transform calc(1.3 * var(--dur)) var(--ease); }
+.ru-modal-enter-from, .ru-modal-leave-to { opacity: 0; transform: translateY(8px) scale(.94); }
+/* "Page": put class="ru-stagger" and a :key per page on the content; children rise one after another (from the 8th constant). */
+.ru-stagger > * { animation: ru-rise var(--dur-in) var(--ease-out) both; }
+.ru-stagger > :nth-child(2) { animation-delay: calc(1 * var(--stagger-step)); }
+.ru-stagger > :nth-child(3) { animation-delay: calc(2 * var(--stagger-step)); }
+.ru-stagger > :nth-child(4) { animation-delay: calc(3 * var(--stagger-step)); }
+.ru-stagger > :nth-child(5) { animation-delay: calc(4 * var(--stagger-step)); }
+.ru-stagger > :nth-child(6) { animation-delay: calc(5 * var(--stagger-step)); }
+.ru-stagger > :nth-child(7) { animation-delay: calc(6 * var(--stagger-step)); }
+.ru-stagger > :nth-child(n+8) { animation-delay: calc(7 * var(--stagger-step)); }
+@keyframes ru-rise { from { opacity: 0; transform: translateY(14px) scale(.97); filter: blur(var(--rise-blur)); } }
+/* "Changing content": class="ru-swap" plus a :key that changes with the content (tab panel, month, detail). */
+.ru-swap { animation: ru-swap var(--dur-text) var(--ease-out) both; }
+@keyframes ru-swap { from { opacity: 0; transform: translateY(6px); filter: blur(calc(var(--rise-blur) / 2)); } }
+/* Lists and grids: <RuList> (TransitionGroup "ru-list"): rise in staggered, fade out in place, the rest glide. */
+.ru-list { position: relative; }
+.ru-list-enter-active { transition: opacity var(--dur-in) var(--ease-out), transform var(--dur-in) var(--ease-out), filter var(--dur-in) var(--ease-out); }
+.ru-list-enter-from { opacity: 0; transform: translateY(14px) scale(.97); filter: blur(var(--rise-blur)); }
+.ru-list--slide .ru-list-enter-from { transform: translateX(28px); }
+.ru-list--pop .ru-list-enter-active { transition-timing-function: var(--ease-spring); }
+.ru-list--pop .ru-list-enter-from { transform: scale(.6); filter: none; }
+.ru-list-leave-active { position: absolute; margin: 0 !important; pointer-events: none; transition: opacity var(--dur-out) var(--ease), transform var(--dur-out) var(--ease), filter var(--dur-out) var(--ease); }
+.ru-list-leave-to { opacity: 0; transform: scale(.88); filter: blur(calc(var(--rise-blur) * .8)); }
+.ru-list-move { transition: transform var(--dur-move) var(--ease-out); }
+/* Words that change in place (button label, status, a fact): <RuText>. */
+.ru-text { display: inline-grid; overflow: hidden; vertical-align: bottom; }
+.ru-text > * { grid-area: 1 / 1; white-space: nowrap; }
+.ru-text-enter-active { transition: opacity var(--dur-text) var(--ease-out), transform var(--dur-text) var(--ease-out), filter var(--dur-text) var(--ease-out); }
+.ru-text-leave-active { transition: opacity var(--dur-out) var(--ease), transform var(--dur-out) var(--ease), filter var(--dur-out) var(--ease); }
+.ru-text-enter-from { opacity: 0; transform: translateY(80%); filter: blur(calc(var(--rise-blur) / 2)); }
+.ru-text-leave-to { opacity: 0; transform: translateY(-80%); filter: blur(calc(var(--rise-blur) / 2)); }
+/* Numbers: <RuRoll>, every digit rolls like an odometer. */
+.ru-roll { display: inline-block; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.25em; border-radius: var(--radius); }
+.ru-roll__d { display: inline-block; height: 1.25em; overflow: hidden; vertical-align: bottom; }
+.ru-roll__s { display: block; transition: transform var(--dur-roll) var(--ease-out); }
+.ru-roll__s > i { display: block; height: 1.25em; font-style: normal; }
+/* A value that changed lights up once (RuRoll does it itself; elsewhere re-add the class). */
+.ru-flash { animation: ru-flash 1s var(--ease); }
+@keyframes ru-flash { from { box-shadow: var(--glow); background-color: var(--primary-soft); } }
+/* Selection marks: .ru-mark pops in, the .ru-check icon inside is drawn from left to right, when the item is
+   [aria-pressed="true"], [aria-selected="true"] or .is-on. */
+.ru-mark { transform: scale(0); transition: transform var(--dur-out) var(--ease-spring); }
+.ru-check { clip-path: inset(0 100% 0 0); transition: clip-path var(--dur-out) var(--ease) calc(var(--dur-out) / 2); }
+:is([aria-pressed="true"], [aria-selected="true"], .is-on) :is(.ru-mark, .ru-check), .ru-mark.is-on, .ru-check.is-on { transform: none; clip-path: inset(0); }
+/* Attention: a bell that got something new (re-add .ru-ring), a bar that grew (re-add .ru-shine). */
+.ru-ring { animation: ru-ring calc(6 * var(--dur)) var(--ease); transform-origin: 50% 15%; }
+@keyframes ru-ring { 15% { transform: rotate(18deg); } 30% { transform: rotate(-15deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+.ru-shine { position: relative; overflow: hidden; }
+.ru-shine::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: ru-shine calc(6 * var(--dur)) var(--ease) both; }
+@keyframes ru-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* Reduced motion: only opacity and colour change. */
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after, .ru-stagger > *, .ru-swap, .ru-ring, .ru-shine::after { animation: none; }
+  .ru-pop-enter-from, .ru-pop-leave-to, .ru-modal-enter-from, .ru-modal-leave-to,
+  .ru-list-enter-from, .ru-list-leave-to, .ru-list--slide .ru-list-enter-from, .ru-list--pop .ru-list-enter-from,
+  .ru-text-enter-from, .ru-text-leave-to { transform: none; filter: none; }
+  .ru-list-move, .ru-roll__s, .ru-mark, .ru-check { transition: none; }
+  .v-btn:active { transform: none; }
+  .v-progress-linear__determinate { transition: none; }
+}
+
+/* Segment toggle (ButtonGroup): the chosen option is primary-soft with primary-text, as every selected state. */
+.v-btn-toggle .v-btn.v-btn--active { background: var(--primary-soft); color: var(--primary-text); }
+.v-btn-toggle .v-btn.v-btn--active > .v-btn__overlay { opacity: 0; }

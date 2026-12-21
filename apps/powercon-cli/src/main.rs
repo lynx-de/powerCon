@@ -1,0 +1,59 @@
+//! `powercon-cli`: runs the commands of the registry without a window.
+//!
+//!   powercon-cli --version
+//!   powercon-cli commands              list command ids
+//!   powercon-cli run <id> [<json>]     run a command, print its result as JSON
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unimplemented,
+    clippy::todo,
+    clippy::unreachable
+)]
+
+use std::io::Write;
+use std::process::ExitCode;
+
+use powercon_engine::{Session, commands};
+use serde_json::Value;
+
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("powercon-cli: {msg}");
+    ExitCode::FAILURE
+}
+
+/// Prints a line. A reader that closed the pipe (`| head`) ends the program quietly; `println!` would panic.
+fn out(line: impl std::fmt::Display) -> ExitCode {
+    match writeln!(std::io::stdout(), "{line}") {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => fail(e),
+    }
+}
+
+fn run(id: &str, params: Option<&str>) -> ExitCode {
+    let params = match params.map(serde_json::from_str::<Value>) {
+        None => Value::Null,
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return fail(format!("params are not JSON: {e}")),
+    };
+    match Session::default().run(id, &params) {
+        Ok(v) => out(format_args!("{v:#}")),
+        Err(e) => fail(e),
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    match args.as_slice() {
+        ["--version"] => out(concat!("powercon-cli ", env!("CARGO_PKG_VERSION"))),
+        ["commands"] => {
+            out(commands().iter().map(|c| format!("{:<20} {}", c.id, c.label)).collect::<Vec<_>>().join("\n"))
+        }
+        ["run", id] => run(id, None),
+        ["run", id, params] => run(id, Some(params)),
+        _ => fail(format!("unknown call: {} (see powercon-cli commands)", args.join(" "))),
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "powercon-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "powerCon L1: storage of the model in a database"
+
+[lints]
+workspace = true

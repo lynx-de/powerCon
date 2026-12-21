@@ -1,0 +1,163 @@
+/* rust-ui — generated from tokens.json */
+:root, [data-theme="blue-light"] {
+  --bg: #f4f6fa;
+  --blob-1: #c7d4ee;
+  --blob-2: #d6e4f7;
+  --glass: rgba(255,255,255,.72);
+  --solid: #ffffff;
+  --overlay: rgba(244,246,250,.82);
+  --overlay-strong: rgba(244,246,250,.94);
+  --border: rgba(15,23,42,.08);
+  --line: rgba(15,23,42,.08);
+  --text: #111827;
+  --muted: #5f6b7d;
+  --primary: #1d4ed8;
+  --primary-text: #1d4ed8;
+  --primary-soft: rgba(29,78,216,.09);
+  --on-primary: #ffffff;
+  --accent: #2563eb;
+  --accent-soft: rgba(37,99,235,.13);
+  --accent-text: #1d4ed8;
+  --on-accent: #ffffff;
+  --danger: #b91c1c;
+  --danger-soft: rgba(220,38,38,.1);
+  --on-danger: #ffffff;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  --shadow-hi: 0 8px 24px -4px rgba(16,24,40,.16);
+  --glow: 0 0 0 1px rgba(29,78,216,.35), 0 0 18px rgba(29,78,216,.28);
+}
+[data-theme="blue-dark"] {
+  --bg: #1e2128;
+  --blob-1: #243049;
+  --blob-2: #1c2a5c;
+  --glass: rgba(39,43,51,.72);
+  --solid: #272b33;
+  --overlay: rgba(30,33,40,.82);
+  --overlay-strong: rgba(30,33,40,.94);
+  --border: rgba(255,255,255,.09);
+  --line: rgba(255,255,255,.09);
+  --text: #e5e7eb;
+  --muted: #a3aab6;
+  --primary: #60a5fa;
+  --primary-text: #60a5fa;
+  --primary-soft: rgba(96,165,250,.12);
+  --on-primary: #ffffff;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59,130,246,.16);
+  --accent-text: #93c5fd;
+  --on-accent: #0b1220;
+  --danger: #fc8181;
+  --danger-soft: rgba(252,129,129,.14);
+  --on-danger: #1f0707;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-hi: 0 10px 28px -6px rgba(0,0,0,.6);
+  --glow: 0 0 0 1px rgba(96,165,250,.45), 0 0 20px rgba(96,165,250,.35);
+}
+[data-theme="orange-light"] {
+  --bg: #f4f6fa;
+  --blob-1: #fbd9b0;
+  --blob-2: #f9e6cc;
+  --glass: rgba(255,255,255,.72);
+  --solid: #ffffff;
+  --overlay: rgba(244,246,250,.82);
+  --overlay-strong: rgba(244,246,250,.94);
+  --border: rgba(15,23,42,.08);
+  --line: rgba(15,23,42,.08);
+  --text: #111827;
+  --muted: #5f6b7d;
+  --primary: #f57c00;
+  --primary-text: #a85300;
+  --primary-soft: rgba(245,124,0,.10);
+  --on-primary: #1a0e05;
+  --accent: #fb8c00;
+  --accent-soft: rgba(251,140,0,.14);
+  --accent-text: #9a4a00;
+  --on-accent: #1a0e05;
+  --danger: #b91c1c;
+  --danger-soft: rgba(220,38,38,.1);
+  --on-danger: #ffffff;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  --shadow-hi: 0 8px 24px -4px rgba(16,24,40,.16);
+  --glow: 0 0 0 1px rgba(245,124,0,.45), 0 0 18px rgba(245,124,0,.30);
+}
+[data-theme="orange-dark"] {
+  --bg: #1e2128;
+  --blob-1: #45301a;
+  --blob-2: #3a2714;
+  --glass: rgba(39,43,51,.72);
+  --solid: #272b33;
+  --overlay: rgba(30,33,40,.82);
+  --overlay-strong: rgba(30,33,40,.94);
+  --border: rgba(255,255,255,.09);
+  --line: rgba(255,255,255,.09);
+  --text: #e5e7eb;
+  --muted: #a3aab6;
+  --primary: #ffa94d;
+  --primary-text: #ffa94d;
+  --primary-soft: rgba(255,169,77,.12);
+  --on-primary: #1a0e05;
+  --accent: #fb8c00;
+  --accent-soft: rgba(251,140,0,.15);
+  --accent-text: #ffb74d;
+  --on-accent: #1a0e05;
+  --danger: #fc8181;
+  --danger-soft: rgba(252,129,129,.14);
+  --on-danger: #1f0707;
+  --knob: #ffffff;
+  --scrim: rgba(8,12,24,.28);
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-hi: 0 10px 28px -6px rgba(0,0,0,.6);
+  --glow: 0 0 0 1px rgba(255,169,77,.45), 0 0 20px rgba(255,169,77,.35);
+}
+:root {
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-22: 22px;
+  --space-72: 72px;
+  --radius: 2px;
+  --radius-sm: 2px;
+  --radius-bar: 1px;
+  --radius-round: 50%;
+  --radius-pill: 999px;
+  --sidebar-width: 232px;
+  --control-height: 36px;
+  --avatar-size: 34px;
+  --dialog-width: 420px;
+  --menu-min-width: 200px;
+  --icon-size: 18px;
+  --dur: 150ms;
+  --dur-bar: 1000ms;
+  --stagger-step: 60ms;
+  --toast-hold: 2200ms;
+  --ease: cubic-bezier(.2,0,0,1);
+  --blur: 16px;
+  --blur-scrim: 4px;
+  --blur-blob: 80px;
+  --blob-opacity: 0.35;
+  --font-sans: "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
+}
+.text-stat { font-family: var(--font-sans); font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.text-title-lg { font-family: var(--font-sans); font-size: 18px; line-height: 1.35; font-weight: 700; }
+.text-title { font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-weight: 700; }
+.text-body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; font-weight: 400; }
+.text-body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; font-weight: 600; }
+.text-label { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; font-weight: 600; }
+.text-small { font-family: var(--font-sans); font-size: 12px; line-height: 1.5; font-weight: 600; }
+.text-caption { font-family: var(--font-sans); font-size: 12px; line-height: 1.5; font-weight: 400; }
+.text-micro { font-family: var(--font-sans); font-size: 11px; line-height: 1.6; font-weight: 700; }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Medium.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-SemiBold.ttf") format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }

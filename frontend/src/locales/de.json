@@ -1,0 +1,5 @@
+{
+  "empty": "Noch kein Stromkreis angelegt",
+  "version": "Version {version}",
+  "failed": "Der Befehl ist fehlgeschlagen: {error}"
+}
