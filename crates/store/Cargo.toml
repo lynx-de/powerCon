@@ -10,6 +10,7 @@ description = "powerCon L1: storage of the model in a database"
 workspace = true
 
 [dependencies]
+futures-util = { version = "0.3", default-features = false }
 powercon-model = { workspace = true }
 serde = { workspace = true }
 sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "mysql", "mysql-rsa", "postgres", "runtime-tokio", "sqlite-bundled", "time", "tls-rustls-ring-native-roots"] }

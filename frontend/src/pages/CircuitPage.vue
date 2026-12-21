@@ -50,7 +50,9 @@ function deleteCircuit () {
   const { id, name, meters } = props.circuit
   const readings = meters.reduce((n, m) => n + m.readings.length, 0)
   const text = [t('circuit.deleteText', { meters: t('circuit.meters', meters.length), readings: t('circuit.readings', readings) })]
-  if (props.circuit.prices.length) text.push(t('circuit.deletePrices', props.circuit.prices.length))
+  // With data that cannot be read the prices are unknown: say that they go too.
+  if (props.circuit.error) text.push(t('circuit.deleteAllPrices'))
+  else if (props.circuit.prices.length) text.push(t('circuit.deletePrices', props.circuit.prices.length))
   askDelete(t('circuit.deleteTitle', { name }), text.join(' '), 'circuit.delete', { circuit: id, confirm: true })
 }
 function deleteMeter (m: Meter) {
@@ -69,11 +71,11 @@ function deleteReading (e: Entry) {
       <v-btn icon variant="text" size="small" density="comfortable" :aria-label="t('circuit.more')">
         <v-icon :icon="mdiDotsVertical" />
         <v-menu activator="parent">
-          <v-list>
-            <v-list-item :prepend-icon="mdiPencil" :title="t('circuit.rename')" @click="show(CircuitDialog)" />
-            <v-list-item v-if="active" :prepend-icon="mdiPlus" :title="t('meter.createEarlier')" @click="show(MeterDialog)" />
+          <v-list role="menu">
+            <v-list-item role="menuitem" :prepend-icon="mdiPencil" :title="t('circuit.rename')" @click="show(CircuitDialog)" />
+            <v-list-item v-if="active" role="menuitem" :prepend-icon="mdiPlus" :title="t('meter.createEarlier')" @click="show(MeterDialog)" />
             <v-divider />
-            <v-list-item :prepend-icon="mdiDelete" :title="t('circuit.delete')" @click="deleteCircuit" />
+            <v-list-item role="menuitem" :prepend-icon="mdiDelete" :title="t('circuit.delete')" @click="deleteCircuit" />
           </v-list>
         </v-menu>
       </v-btn>
@@ -99,11 +101,11 @@ function deleteReading (e: Entry) {
             <v-btn icon variant="text" size="small" density="comfortable" :aria-label="t('meter.more', { number: m.number })">
               <v-icon :icon="mdiDotsVertical" />
               <v-menu activator="parent">
-                <v-list>
-                  <v-list-item :prepend-icon="mdiPlus" :title="t('reading.create')" @click="show(ReadingDialog, { meter: m })" />
-                  <v-list-item :prepend-icon="mdiPencil" :title="t('meter.change')" @click="show(MeterDialog, { meter: m })" />
+                <v-list role="menu">
+                  <v-list-item role="menuitem" :prepend-icon="mdiPlus" :title="t('reading.create')" @click="show(ReadingDialog, { meter: m })" />
+                  <v-list-item role="menuitem" :prepend-icon="mdiPencil" :title="t('meter.change')" @click="show(MeterDialog, { meter: m })" />
                   <v-divider />
-                  <v-list-item :prepend-icon="mdiDelete" :title="t('meter.delete')" @click="deleteMeter(m)" />
+                  <v-list-item role="menuitem" :prepend-icon="mdiDelete" :title="t('meter.delete')" @click="deleteMeter(m)" />
                 </v-list>
               </v-menu>
             </v-btn>
@@ -141,10 +143,10 @@ function deleteReading (e: Entry) {
               <v-btn v-else icon variant="text" size="small" density="comfortable" :aria-label="t('reading.more', { date: date(e.date) })">
                 <v-icon :icon="mdiDotsVertical" />
                 <v-menu activator="parent">
-                  <v-list>
-                    <v-list-item :prepend-icon="mdiPencil" :title="t('reading.change')" @click="show(ReadingDialog, { meter: meterOf(e), entry: e })" />
+                  <v-list role="menu">
+                    <v-list-item role="menuitem" :prepend-icon="mdiPencil" :title="t('reading.change')" @click="show(ReadingDialog, { meter: meterOf(e), entry: e })" />
                     <v-divider />
-                    <v-list-item :prepend-icon="mdiDelete" :title="t('reading.delete')" @click="deleteReading(e)" />
+                    <v-list-item role="menuitem" :prepend-icon="mdiDelete" :title="t('reading.delete')" @click="deleteReading(e)" />
                   </v-list>
                 </v-menu>
               </v-btn>

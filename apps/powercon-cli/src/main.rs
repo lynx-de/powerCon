@@ -34,21 +34,31 @@ fn out(line: impl std::fmt::Display) -> ExitCode {
     }
 }
 
+/// Far more than the params of any command.
+const MAX_INPUT: u64 = 1024 * 1024;
+
 fn run(id: &str, params: Option<&str>) -> ExitCode {
-    let mut input = String::new();
-    let params = if params == Some("-") {
-        if let Err(e) = std::io::stdin().take(1024 * 1024).read_to_string(&mut input) {
+    let mut input = Vec::new();
+    let is_argument = params != Some("-");
+    let params = if !is_argument {
+        if let Err(e) = std::io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input) {
             return fail(e);
         }
-        Some(input.as_str())
+        if input.len() as u64 > MAX_INPUT {
+            return fail("the params on standard input are larger than 1 MiB");
+        }
+        Some(input.as_slice())
     } else {
-        params
+        params.map(str::as_bytes)
     };
-    let params = match params.map(serde_json::from_str::<Value>) {
+    let params = match params.map(serde_json::from_slice::<Value>) {
         None => Value::Null,
         Some(Ok(v)) => v,
         Some(Err(e)) => return fail(format!("params are not JSON: {e}")),
     };
+    if is_argument && params.get("password").is_some_and(|p| !p.is_null()) {
+        return fail(format!("a password in an argument is visible to everyone on the computer; use run {id} -"));
+    }
     match Session::open().and_then(|s| s.run(id, &params)) {
         Ok(v) => out(format_args!("{v:#}")),
         Err(e) => fail(e),

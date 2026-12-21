@@ -35,7 +35,8 @@
     "meters": "{n} Zähler | {n} Zähler",
     "readings": "{n} Ablesung | {n} Ablesungen",
     "deleteText": "Damit werden {meters} und {readings} gelöscht. Das lässt sich nicht rückgängig machen.",
-    "deletePrices": "Auch {n} Preiszeitraum wird gelöscht. | Auch {n} Preiszeiträume werden gelöscht."
+    "deletePrices": "Auch {n} Preiszeitraum wird gelöscht. | Auch {n} Preiszeiträume werden gelöscht.",
+    "deleteAllPrices": "Auch die Preiszeiträume werden gelöscht."
   },
   "kind": {
     "normal": "Normal",
@@ -136,13 +137,18 @@
     "darkOn": "Dunkel",
     "fromSystem": "Schrift, Akzentfarbe und hell/dunkel kommen vom System.",
     "partly": "Alles Übrige kommt vom System.",
+    "replace": "Einstellungen ersetzen",
+    "replaceHint": "Beim Ersetzen gelten wieder die Standardwerte. Die alte Datei bleibt daneben erhalten; eine Verbindung zu einem Datenbankserver muss neu eingetragen werden.",
     "de": "Deutsch",
     "en": "English"
   },
   "version": "Version {version}",
   "errors": {
-    "name": "Ein Name oder eine Nummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
+    "name": "Der Name eines Stromkreises braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
+    "number": "Eine Zählernummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
+    "count": "Zu viele Daten: höchstens {circuits} Stromkreise und je Stromkreis {meters} Zähler und {readings} Ablesungen.",
     "confirm": "Mit {name} werden Zähler ({meters}), Ablesungen ({readings}) und Preiszeiträume ({prices}) gelöscht.",
+    "name_taken": "Es gibt schon einen Stromkreis „{name}“. Jeder braucht einen eigenen Namen.",
     "no_active_meter": "{name} hat keinen aktiven Zähler, der gewechselt werden kann.",
     "no_data_dir": "Das System nennt keinen Ordner für App-Daten.",
     "config": "Die Einstellungen sind nicht lesbar oder nicht speicherbar: {message}",
@@ -165,7 +171,12 @@
     "login": "Der Datenbankserver lehnt Benutzer oder Passwort ab: {message}",
     "newer": "Die Datenbank gehört zu einer neueren Version von powerCon. Bitte powerCon aktualisieren.",
     "keychain": "Das Passwort lässt sich im Schlüsselbund des Systems nicht lesen oder speichern: {message}",
-    "busy": "Ein anderes powerCon speichert gerade. Bitte gleich noch einmal versuchen."
+    "busy": "Ein anderes powerCon speichert gerade. Bitte gleich noch einmal versuchen.",
+    "unconfirmed": "Beim Speichern ist die Verbindung zum Datenbankserver abgebrochen. Bitte erst nachsehen, ob die Änderung angekommen ist, dann bei Bedarf wiederholen.",
+    "denied": "Dem Benutzer fehlt ein Recht in der Datenbank: {message}",
+    "foreign": "Die Datenbank wird schon von einem anderen Programm benutzt. powerCon braucht eine eigene.",
+    "half": "Das Anlegen der Tabellen wurde unterbrochen. Bitte eine neue, leere Datenbank verwenden oder diese leeren.",
+    "switched": "Der Speicherort wurde inzwischen gewechselt. Es wurde nichts geändert."
   },
   "tariff": {
     "ht": "HT",
@@ -227,7 +238,7 @@
     "databaseHint": "Muss auf dem Server schon angelegt sein",
     "user": "Benutzer",
     "password": "Passwort",
-    "passwordHint": "Leer: das gespeicherte. Es liegt nur im Schlüsselbund des Systems.",
+    "passwordHint": "Leer: das für genau diese Verbindung gespeicherte. Es liegt nur im Schlüsselbund des Systems.",
     "verify": "Verschlüsselt, mit gültigem Zertifikat",
     "check": "Verbindung prüfen",
     "checked": "Die Verbindung funktioniert.",
@@ -235,6 +246,8 @@
     "used": "Speicherort gewechselt",
     "note": "Beim Wechsel werden keine Daten kopiert. Die bisherigen bleiben, wo sie sind.",
     "openSettings": "Speicherort ändern",
+    "switching": "Der Speicherort wird gewechselt. Ablesungen lassen sich solange nicht speichern; alles andere Eingegebene landet noch am bisherigen.",
+    "failed": "Der Speicherort wurde nicht gewechselt.",
     "tls": "Verbindung",
     "unchecked": "Verschlüsselt, Zertifikat nicht prüfen",
     "off": "Ohne Verschlüsselung",

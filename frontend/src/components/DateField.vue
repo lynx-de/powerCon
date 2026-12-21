@@ -25,7 +25,8 @@ const rules = [(v: string) => parseDate(v ?? '') !== null || t('date.invalid')]
     <template #append-inner>
       <v-btn icon variant="text" size="small" density="comfortable" :aria-label="t('date.pick')">
         <v-icon :icon="mdiCalendar" />
-        <v-menu v-model="isOpen" activator="parent" :close-on-content-click="false">
+        <!-- Beside the field: below it, it would cover the buttons of a dialog. -->
+        <v-menu v-model="isOpen" activator="parent" location="end center" :close-on-content-click="false">
           <v-date-picker :model-value="picked" first-day-of-week="1" hide-header show-adjacent-months @update:model-value="pick" />
         </v-menu>
       </v-btn>

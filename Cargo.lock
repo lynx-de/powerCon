@@ -2946,6 +2946,7 @@ dependencies = [
 name = "powercon-store"
 version = "26.52.1"
 dependencies = [
+ "futures-util",
  "powercon-model",
  "serde",
  "sqlx",
@@ -5489,6 +5490,7 @@ dependencies = [
 name = "xtask"
 version = "26.52.1"
 dependencies = [
+ "serde_json",
  "toml",
 ]
 

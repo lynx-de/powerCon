@@ -1,12 +1,14 @@
 //! `cargo xtask <task>`: the quality gates.
 //!
-//!   ci       fmt --check, frontend, clippy -D warnings, tests, assets, layers, cli
+//!   ci       fmt --check, frontend, clippy -D warnings, tests, assets, layers, sources (deny blocks, Tauri
+//!            versions), cli; Cargo.lock must be up to date (--locked)
 //!   fmt      cargo fmt --all
 //!   assets   every asset file has a row in ATTRIBUTION.md
 //!   layers   no crate depends on a higher layer; nothing below the shell uses Tauri or GTK
 //!   cli      the command line builds and its smoke commands work
 //!   databases the storage tests against PostgreSQL, MySQL and MariaDB in Docker containers; not part of ci
 //!   frontend npm ci (when needed), vue-tsc, ESLint, Vitest and the build of frontend/
+//!   audit    advisories for cargo (cargo-deny) and npm packages (high and up); needs the network, not part of ci
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -19,6 +21,7 @@
 mod assets;
 mod databases;
 mod layers;
+mod sources;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -40,8 +43,9 @@ fn run(name: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn cli() -> Result<(), String> {
-    run("build cli", &["build", "--quiet", "-p", "powercon-cli"])?;
-    let target = std::env::var("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|_| root().join("target"));
+    run("build cli", &["build", "--locked", "--quiet", "-p", "powercon-cli"])?;
+    // Cargo runs in the root, so a relative CARGO_TARGET_DIR is below it.
+    let target = root().join(std::env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()));
     let exe = target.join("debug").join(if cfg!(windows) { "powercon-cli.exe" } else { "powercon-cli" });
     // Never the user's own data.
     let data = target.join("xtask-cli-data");
@@ -57,6 +61,7 @@ fn cli() -> Result<(), String> {
         (&["bogus"], false, "powercon-cli: "),
         (&["run", "nope"], false, "powercon-cli: unknown command"),
         (&["run", "app.version", "{"], false, "powercon-cli: params are not JSON"),
+        (&["run", "storage.check", r#"{"password": "x"}"#], false, "powercon-cli: a password in an argument"),
         // A meter replaced within a reading year: 1800 kWh on the old one, 1200 HT and 650 NT on the new one.
         (&["run", "circuit.create", r#"{"name": "Haushalt"}"#], true, "\"id\": 1"),
         (
@@ -131,39 +136,48 @@ fn cli() -> Result<(), String> {
     Ok(())
 }
 
+fn npm(args: &[&str]) -> Result<(), String> {
+    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
+    let name = args.join(" ");
+    eprintln!("== npm {name}");
+    let st = Command::new(npm)
+        .args(args)
+        .current_dir(root().join("frontend"))
+        .status()
+        .map_err(|e| format!("npm {name}: {e}"))?;
+    if st.success() { Ok(()) } else { Err(format!("npm {name} failed ({st})")) }
+}
+
 /// The window's frontend: dependencies, type check, lint, tests, and the build the shell embeds.
 fn frontend() -> Result<(), String> {
     let dir = root().join("frontend");
-    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
-    let step = |name: &str, args: &[&str]| -> Result<(), String> {
-        eprintln!("== frontend {name}");
-        let st =
-            Command::new(npm).args(args).current_dir(&dir).status().map_err(|e| format!("frontend {name}: {e}"))?;
-        if st.success() { Ok(()) } else { Err(format!("frontend {name} failed ({st})")) }
-    };
-    // Install again when the lock file is newer than npm's own copy in node_modules.
-    let mtime = |p: std::path::PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    let stale = match (mtime(dir.join("package-lock.json")), mtime(dir.join("node_modules/.package-lock.json"))) {
-        (Some(lock), Some(installed)) => lock > installed,
-        _ => true,
-    };
-    if stale {
-        step("install", &["ci", "--no-audit", "--no-fund"])?;
+    // Install again when package.json or the lock file is newer than npm's own copy in node_modules;
+    // `npm ci` fails when the two do not match.
+    let mtime = |p: &str| std::fs::metadata(dir.join(p)).and_then(|m| m.modified()).ok();
+    let installed = mtime("node_modules/.package-lock.json");
+    if !["package.json", "package-lock.json"].iter().all(|f| mtime(f).is_some_and(|m| Some(m) <= installed)) {
+        npm(&["ci", "--no-audit", "--no-fund"])?;
     }
-    step("type-check", &["run", "--silent", "type-check"])?;
-    step("lint", &["run", "--silent", "lint"])?;
-    step("test", &["run", "--silent", "test"])?;
-    step("build", &["run", "--silent", "build"])
+    for script in ["type-check", "lint", "test", "build"] {
+        npm(&["run", "--silent", script])?;
+    }
+    Ok(())
+}
+
+fn audit() -> Result<(), String> {
+    run("cargo deny", &["deny", "--locked", "check", "advisories"])?;
+    npm(&["audit", "--audit-level=high"])
 }
 
 fn ci() -> Result<(), String> {
     run("fmt", &["fmt", "--all", "--", "--check"])?;
     // The shell embeds frontend/dist, so it is built before clippy and the tests.
     frontend()?;
-    run("clippy", &["clippy", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"])?;
-    run("test", &["test", "--workspace", "--quiet"])?;
+    run("clippy", &["clippy", "--locked", "--workspace", "--all-targets", "--quiet", "--", "-D", "warnings"])?;
+    run("test", &["test", "--locked", "--workspace", "--quiet"])?;
     assets::check(&root())?;
     layers::check(&root())?;
+    sources::check(&root())?;
     cli()?;
     eprintln!("== ci ok");
     Ok(())
@@ -179,7 +193,8 @@ fn main() -> ExitCode {
         "cli" => cli(),
         "databases" => databases::check(&root()),
         "frontend" => frontend(),
-        _ => Err("usage: cargo xtask ci|fmt|assets|layers|cli|databases|frontend".into()),
+        "audit" => audit(),
+        _ => Err("usage: cargo xtask ci|fmt|assets|layers|cli|databases|frontend|audit".into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,
@@ -188,4 +203,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A small tree of files in the temp folder, for the tests of the checks.
+#[cfg(test)]
+fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("powercon-xtask-{}-{name}", std::process::id()));
+    for (path, text) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    root
 }

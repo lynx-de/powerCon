@@ -31,9 +31,11 @@ function fill (server: Server | null) {
   tls.value = server?.tls ?? 'verify'
   password.value = ''
 }
-watch(() => JSON.stringify(s.settings.server), () => fill(s.settings.server), { immediate: true })
-watch([kind, host, port, database, user, password, tls], () => { checked.value = false; error.value = null })
-
+// Settings may be opened while a change is on its way or after it failed: then they show where it was to go.
+fill((s.switching ?? s.storageFailure ?? s.settings).server)
+watch(() => JSON.stringify(s.settings.server), () => fill(s.settings.server))
+watch([kind, host, port, database, user, password, tls], () => { checked.value = false; error.value = null; s.storageFailure = null })
+const shown = computed(() => error.value ?? s.storageFailure?.error)
 const usualPort = computed(() => (kind.value === 'postgres' ? 5432 : 3306))
 const required = (v: string) => !!v?.trim() || t('required')
 const portRule = (v: string) => !v.trim() || (/^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 65535) || t('storage.portInvalid')
@@ -49,10 +51,15 @@ async function attempt (step: () => Promise<void>) {
   if (kind.value !== 'local' && !(await form.value?.validate())?.valid) return
   busy.value = true
   error.value = null
+  s.storageFailure = null
   try { await step() } catch (e) { error.value = toAppError(e) } finally { busy.value = false }
 }
 const check = () => attempt(async () => { await run('storage.check', params()); checked.value = true })
-const use = () => attempt(async () => { await props.store.changeStorage(params()); password.value = ''; props.store.toast(t('storage.used')) })
+const use = () => attempt(async () => {
+  if (!await props.store.changeStorage(params())) return
+  password.value = ''
+  props.store.toast(t('storage.used'))
+})
 </script>
 
 <template>
@@ -79,11 +86,11 @@ const use = () => attempt(async () => { await props.store.changeStorage(params()
       <v-alert v-if="tls !== 'verify'" type="warning" density="compact">{{ t(tls === 'off' ? 'storage.offWarning' : 'storage.uncheckedWarning') }}</v-alert>
     </v-form>
     <p class="text-caption text-muted note">{{ t('storage.note') }}</p>
-    <v-alert v-if="error" type="error" class="note">{{ errorText(error) }}</v-alert>
+    <v-alert v-if="shown" type="error" class="note">{{ errorText(shown) }}</v-alert>
     <v-alert v-else-if="checked" type="success" class="note">{{ t('storage.checked') }}</v-alert>
     <div class="actions">
-      <v-btn v-if="kind !== 'local'" variant="outlined" :loading="busy" @click="check">{{ t('storage.check') }}</v-btn>
-      <v-btn color="accent" :loading="busy" @click="use">{{ t('storage.use') }}</v-btn>
+      <v-btn v-if="kind !== 'local'" variant="outlined" :loading="busy || !!s.switching" @click="check">{{ t('storage.check') }}</v-btn>
+      <v-btn color="accent" :loading="busy || !!s.switching" :disabled="s.saving" @click="use">{{ t('storage.use') }}</v-btn>
     </div>
   </v-card>
 </template>

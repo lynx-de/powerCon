@@ -63,7 +63,8 @@ impl Server {
 
     pub(crate) fn postgres(&self, password: Option<&str>) -> Result<PgConnectOptions, Error> {
         self.check()?;
-        // Not `new`: it would look for a password in ~/.pgpass.
+        // Not `new`: it would look for a password in ~/.pgpass. What else sqlx takes from the environment (PGHOSTADDR,
+        // PGSSLROOTCERT, PGSSLCERT, PGSSLKEY, PGOPTIONS) cannot be unset here; who can set it can also change the config.
         let options = PgConnectOptions::new_without_pgpass()
             .host(&self.host)
             .port(self.port())
@@ -73,11 +74,10 @@ impl Server {
                 Tls::Verify => PgSslMode::VerifyFull,
                 Tls::Unchecked => PgSslMode::Require,
                 Tls::Off => PgSslMode::Disable,
-            });
-        Ok(match password {
-            Some(password) => options.password(password),
-            None => options,
-        })
+            })
+            .application_name("powerCon");
+        // Never none: sqlx would send the one in PGPASSWORD, which is meant for another server.
+        Ok(options.password(password.unwrap_or_default()))
     }
 
     pub(crate) fn mysql(&self, password: Option<&str>) -> Result<MySqlConnectOptions, Error> {

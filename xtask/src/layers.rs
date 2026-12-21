@@ -16,7 +16,21 @@ const LAYERS: &[(&str, u8)] = &[
 /// The shell's layer; nothing below it may use a GUI crate.
 const UI_LAYER: u8 = 3;
 
-const GUI: &[&str] = &["tauri", "tauri-build", "wry", "tao", "webkit2gtk", "gtk", "gio"];
+const GUI: &[&str] = &[
+    "tauri",
+    "tauri-build",
+    "tauri-utils",
+    "tauri-runtime",
+    "tauri-codegen",
+    "tauri-macros",
+    "wry",
+    "tao",
+    "webkit2gtk",
+    "webview2-com",
+    "gtk",
+    "gdk",
+    "gio",
+];
 
 fn layer(name: &str) -> Option<u8> {
     LAYERS.iter().find(|(n, _)| *n == name).map(|(_, l)| *l)
@@ -158,5 +172,23 @@ mod tests {
         let ws = "[workspace.dependencies]\nx = { package = \"egui\" }\ny = \"1\"\nz = {\n package = \"winit\" }\n[other]\nq = { package = \"rfd\" }\n";
         assert_eq!(workspace_renames(ws).unwrap(), vec![("x".into(), "egui".into()), ("z".into(), "winit".into())]);
         assert_eq!(package_name(t).as_deref(), Some("x"));
+    }
+
+    #[test]
+    fn reports_violations() {
+        let root = crate::fixture(
+            "layers",
+            &[
+                ("Cargo.toml", "[workspace]\n"),
+                (
+                    "crates/model/Cargo.toml",
+                    "[package]\nname = \"powercon-model\"\n[dependencies]\npowercon-store = \"1\"\ngdk = \"1\"\n",
+                ),
+            ],
+        );
+        let e = check(&root).unwrap_err();
+        assert!(e.contains("powercon-model (L0) depends on powercon-store (L1)"), "{e}");
+        assert!(e.contains("powercon-model (L0) depends on GUI crate gdk"), "{e}");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

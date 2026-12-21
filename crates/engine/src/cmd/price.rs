@@ -27,8 +27,8 @@ pub const DELETE: CommandSpec =
 
 fn list(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut store = s.lock();
-    let mut tx = s.begin(&mut store)?;
+    let mut store = s.lock()?;
+    let mut tx = s.read(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(tx.prices(circuit)?))
 }
@@ -43,7 +43,7 @@ fn create(s: &Session, p: &Value) -> Result<Value, Error> {
         base: i64,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     tx.circuit_name(p.circuit)?;
     let mut prices = tx.prices(p.circuit)?;
@@ -65,7 +65,7 @@ fn change(s: &Session, p: &Value) -> Result<Value, Error> {
         base: Option<i64>,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_price(p.price)?;
     let mut prices = tx.prices(circuit)?;
@@ -87,7 +87,7 @@ fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
         price: i64,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     tx.circuit_of_price(p.price)?;
     tx.delete_price(p.price)?;

@@ -6,6 +6,31 @@ Versions are tags (`YY.WW.NN`) on main.
 
 ### Fixed
 - A database server that is slow or does not answer no longer holds up the settings and the connection check.
+- Showing data no longer waits for another powerCon that is saving.
+- Correcting a reading also warns when the consumption after it becomes unusually high.
+- On Linux and macOS a new local database can be read only by its user. An existing one keeps its permissions.
+- The command line refuses a password in an argument, where others on the computer can see it; `run <id> -` reads it from standard input.
+- The message for a name that does not fit says whether the circuit or the meter number is meant.
+- Settings changed in the window and on the command line at the same moment are both kept.
+- A settings file that cannot be read is now reported on every page and can be replaced there; the old file is kept.
+- A settings file that is too large is reported as such.
+- The date picker no longer covers the buttons of a dialog.
+- In a narrow window the menu of a price period stays in sight.
+- Screen readers announce the entries of row menus as menu items.
+- A price that cannot be read no longer keeps the whole window from loading.
+- When the sum of all circuits fails, the message names the circuit.
+- "All circuits" shows the change against the year before also next to a merged period such as "2024–2025".
+- "Check connection" also finds out whether the user may create tables, and a missing right has its own message.
+- When the connection to a database server is lost while saving, the message says that the change may be saved, and the window shows the data again.
+- A database that another program uses, or whose tables were created only half, is reported as such.
+- A change that was still waiting when the storage was switched is refused instead of being made in the new database.
+- While a new storage is connecting, the window says that entries still go to the present one; readings can be saved afterwards, and the storage cannot be changed while they are being saved.
+- What was typed on "Enter readings" is dropped when the storage changes, so it cannot be saved to a meter of the other database.
+- A stored password is used only for the kind of connection it was entered for, so never without encryption or certificate check unless you typed it there. For connections with one of these two settings, and for a server name with capital letters, it has to be entered once more.
+- A password is not kept in the keychain when the settings cannot be saved.
+- Two circuits can no longer be given the same name. Circuits that already share one keep it until renamed.
+- A password in the environment variable `PGPASSWORD` is no longer sent.
+- The command line refuses params over 1 MiB on standard input instead of cutting them.
 
 ## 26.52.01 — 2026-12-21
 

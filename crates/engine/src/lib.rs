@@ -14,6 +14,7 @@ mod keychain;
 mod settings;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use keychain::Keychain;
@@ -38,12 +39,19 @@ pub enum Error {
     Confirm { name: String, meters: usize, readings: usize, prices: usize },
     #[error("{0} has no active meter to replace")]
     NoActiveMeter(String),
+    #[error("there is already a circuit named {0}")]
+    NameTaken(String),
     #[error("the system names no folder for app data; set POWERCON_DATA_DIR and POWERCON_CONFIG_DIR")]
     NoDataDir,
     #[error("config.json: {0}")]
     Config(std::io::Error),
     #[error("keychain of the system: {0}")]
     Keychain(String),
+    #[error("the storage was changed in the meantime; nothing was done")]
+    Switched,
+    /// Data of one circuit fails a sum over all of them.
+    #[error("{0}: {1}")]
+    InCircuit(String, Box<Error>),
     #[error(transparent)]
     Model(#[from] powercon_model::Error),
     #[error(transparent)]
@@ -60,22 +68,43 @@ impl Error {
             Error::Confirm { name, meters, readings, prices } => {
                 ("confirm", json!({ "name": name, "meters": meters, "readings": readings, "prices": prices }))
             }
+            // The code of what is wrong, plus where.
+            Error::InCircuit(name, inner) => {
+                let mut error = inner.to_json();
+                error["args"]["circuit"] = json!(name);
+                return error;
+            }
             Error::NoActiveMeter(name) => ("no_active_meter", json!({ "name": name })),
+            Error::NameTaken(name) => ("name_taken", json!({ "name": name })),
             Error::NoDataDir => ("no_data_dir", json!({})),
             Error::Config(_) => ("config", json!({})),
             Error::Keychain(_) => ("keychain", json!({})),
+            Error::Switched => ("switched", json!({})),
             Error::Store(e) => match e {
                 S::NotFound(..) => ("not_found", json!({})),
+                S::Count => return Error::Model(M::Count).to_json(),
                 S::Server(_) => ("server", json!({})),
                 S::Unreachable(_) => ("unreachable", json!({})),
                 S::Tls(_) => ("tls", json!({})),
                 S::Login(_) => ("login", json!({})),
                 S::Newer => ("newer", json!({})),
                 S::Busy => ("busy", json!({})),
+                S::Unconfirmed => ("unconfirmed", json!({})),
+                S::Denied(_) => ("denied", json!({})),
+                S::Foreign => ("foreign", json!({})),
+                S::Half => ("half", json!({})),
                 S::Io(_) | S::Database(_) | S::Migration(_) => ("storage", json!({})),
             },
             Error::Model(e) => match e {
                 M::Name => ("name", json!({})),
+                M::Number => ("number", json!({})),
+                M::Count => (
+                    "count",
+                    json!({
+                        "circuits": powercon_model::MAX_CIRCUITS, "meters": powercon_model::MAX_METERS,
+                        "readings": powercon_model::MAX_READINGS,
+                    }),
+                ),
                 M::DateRange(date) => ("date_range", json!({ "date": date })),
                 M::ValueRange(_) => ("value_range", json!({ "max": powercon_model::MAX_WH })),
                 M::Kind(date, number) => ("kind", json!({ "date": date, "number": number })),
@@ -114,12 +143,13 @@ pub struct Session {
     data_dir: PathBuf,
     config_dir: PathBuf,
     /// Held by `storage.check` and `storage.change` from start to end: of two changes the later one counts. Whoever
-    /// takes several locks takes them in the order of these fields.
+    /// takes several locks takes them in the order of these fields; the lock of `config.json` (`Settings::update`)
+    /// comes last and is never held while waiting for a server.
     connecting: Mutex<()>,
     /// Opened by the first command that needs it.
     store: Mutex<Option<Store>>,
-    /// Held from reading `config.json` to replacing it, never while waiting for a server.
-    config: Mutex<()>,
+    /// How often another database took the place of `store`.
+    switches: AtomicU64,
     keychain: Keychain,
 }
 
@@ -141,27 +171,46 @@ impl Session {
             data_dir,
             config_dir,
             store: Mutex::default(),
+            switches: AtomicU64::default(),
             connecting: Mutex::default(),
-            config: Mutex::default(),
             keychain: Keychain::default(),
         }
     }
 
     /// The data, for one command at a time. A panic leaves it usable: its transaction was rolled back.
-    pub(crate) fn lock(&self) -> MutexGuard<'_, Option<Store>> {
+    /// An error when the storage changed while the command waited: its ids belong to the old database.
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, Option<Store>>, Error> {
+        let switches = self.switches.load(Ordering::SeqCst);
+        let store = self.lock_to_switch();
+        if self.switches.load(Ordering::SeqCst) == switches { Ok(store) } else { Err(Error::Switched) }
+    }
+
+    /// As `lock`, for a command that uses no ids but changes the storage with `switch`.
+    pub(crate) fn lock_to_switch(&self) -> MutexGuard<'_, Option<Store>> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Puts another database, or the one the settings name, in the place of the locked one.
+    pub(crate) fn switch(&self, current: &mut Option<Store>, new: Option<Store>) {
+        *current = new;
+        self.switches.fetch_add(1, Ordering::SeqCst);
     }
 
     pub(crate) fn lock_connecting(&self) -> MutexGuard<'_, ()> {
         self.connecting.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn lock_config(&self) -> MutexGuard<'_, ()> {
-        self.config.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     /// Begins a transaction on the locked `store` and opens it when needed.
     pub(crate) fn begin<'a>(&self, store: &'a mut Option<Store>) -> Result<Tx<'a>, Error> {
+        Ok(self.opened(store)?.begin()?)
+    }
+
+    /// As `begin`, for a command that only reads: it does not wait for another powerCon that is saving.
+    pub(crate) fn read<'a>(&self, store: &'a mut Option<Store>) -> Result<Tx<'a>, Error> {
+        Ok(self.opened(store)?.read()?)
+    }
+
+    fn opened<'a>(&self, store: &'a mut Option<Store>) -> Result<&'a mut Store, Error> {
         let open = match store.take() {
             Some(store) => store,
             None => match Settings::load(&self.config_dir)?.server {
@@ -169,7 +218,7 @@ impl Session {
                 Some(server) => Store::connect(&server, self.keychain.get(&server)?.as_deref())?,
             },
         };
-        Ok(store.insert(open).begin()?)
+        Ok(store.insert(open))
     }
 
     fn open_file(&self) -> Result<Store, Error> {
@@ -230,7 +279,7 @@ mod tests {
             label: "",
             params: "",
             run: |s, _| {
-                let mut store = s.lock();
+                let mut store = s.lock()?;
                 let mut tx = s.begin(&mut store)?;
                 tx.insert_circuit("half done")?;
                 panic!("on purpose")
@@ -370,6 +419,26 @@ mod tests {
     }
 
     #[test]
+    fn a_failing_sum_names_the_circuit() {
+        let (_dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "Wallbox" })).unwrap();
+        // Past the commands: a row no command would store.
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        let energy = powercon_model::Energy::Single { normal: 1 };
+        tx.insert_price(
+            1,
+            &powercon_model::Price { id: 0, from: time::macros::date!(2025 - 01 - 01), energy, base: -1 },
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        drop(store);
+        let error = s.run("consumption.all", &Value::Null).unwrap_err();
+        assert!(error.to_string().starts_with("Wallbox: "), "{error}");
+        assert_eq!(error.to_json()["args"]["circuit"], "Wallbox");
+    }
+
+    #[test]
     fn checking_a_reading_stores_nothing() {
         let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
@@ -411,6 +480,29 @@ mod tests {
         assert!(fails(&s, "settings.show", Value::Null).starts_with("config.json: "));
         assert!(fails(&s, "settings.change", json!({ "language": "en" })).starts_with("config.json: "));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken");
+
+        let large = format!("{{}}{}", " ".repeat(64 * 1024));
+        std::fs::write(&file, &large).unwrap();
+        assert_eq!(fails(&s, "settings.change", json!({ "language": "en" })), "config.json: larger than 64 KiB");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), large);
+    }
+
+    #[test]
+    fn a_broken_config_is_replaced_and_kept() {
+        let (dir, s) = session();
+        let config = dir.path().join("config");
+        s.run("settings.change", &json!({ "language": "de" })).unwrap();
+        assert_eq!(s.run("settings.reset", &Value::Null).unwrap()["language"], "de", "a good file stays");
+        std::fs::write(config.join("config.json"), "{ broken").unwrap();
+        assert!(fails(&s, "circuit.list", Value::Null).starts_with("config.json: "));
+        assert_eq!(s.run("settings.reset", &Value::Null).unwrap()["language"], Value::Null);
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([]));
+        let kept = std::fs::read_dir(&config)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.to_string_lossy().contains("config.json.broken-"))
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), "{ broken");
     }
 
     #[test]
@@ -450,7 +542,7 @@ mod tests {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let server = json!({ "kind": "postgres", "host": "127.0.0.1", "port": port, "database": "d", "user": "u" });
         // As a command that waits for its server.
-        let slow = s.lock();
+        let slow = s.lock().unwrap();
         std::thread::scope(|scope| {
             let (done, wait) = std::sync::mpsc::channel();
             let s = &s;
@@ -474,7 +566,7 @@ mod tests {
     #[test]
     fn settings_changed_while_the_storage_changes_are_kept() {
         let (dir, s) = session();
-        let slow = s.lock();
+        let slow = s.lock().unwrap();
         std::thread::scope(|scope| {
             let s = &s;
             let storage = scope.spawn(|| s.run("storage.change", &json!({ "server": null })).unwrap());
@@ -493,6 +585,46 @@ mod tests {
         });
     }
 
+    #[test]
+    fn a_command_that_waited_for_the_old_database_does_not_run_on_the_new_one() {
+        let (_dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let mut slow = s.lock().unwrap();
+        std::thread::scope(|scope| {
+            let s = &s;
+            let delete = scope.spawn(move || s.run("circuit.delete", &json!({ "circuit": 1, "confirm": true })));
+            // It now waits for the data.
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            s.switch(&mut slow, None);
+            drop(slow);
+            assert!(matches!(delete.join().unwrap(), Err(Error::Switched)));
+        });
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]));
+    }
+
+    #[test]
+    fn a_password_belongs_to_one_login_and_kind_of_connection() {
+        let (dir, s) = session();
+        let server = |more: Value| -> powercon_store::Server {
+            let mut v = json!({ "kind": "mysql", "host": "db.local", "database": "d", "user": "u" });
+            v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            serde_json::from_value(v).unwrap()
+        };
+        let checked = server(json!({}));
+        assert_eq!(keychain::account(&checked), r#"["mysql","u","db.local",3306,"d"]"#, "as 26.52.01 stored it");
+        s.keychain.set(&checked, Some("p")).unwrap();
+        assert_eq!(s.keychain.get(&server(json!({ "host": "DB.local" }))).unwrap().as_deref(), Some("p"));
+        for other in [json!({ "tls": "off" }), json!({ "tls": "unchecked" }), json!({ "host": "db2.local" })] {
+            assert_eq!(s.keychain.get(&server(other)).unwrap(), None);
+        }
+
+        // The one of a server that is no longer used stays (D20).
+        std::fs::create_dir_all(dir.path().join("config")).unwrap();
+        std::fs::write(dir.path().join("config/config.json"), json!({ "server": checked }).to_string()).unwrap();
+        s.run("storage.change", &json!({ "server": null })).unwrap();
+        assert_eq!(s.keychain.get(&checked).unwrap().as_deref(), Some("p"));
+    }
+
     /// The window shows no English message to a German user where it can say it itself.
     #[test]
     fn every_error_has_a_text_in_the_window() {
@@ -504,6 +636,7 @@ mod tests {
             Error::Panic(a()),
             Error::Confirm { name: a(), meters: 1, readings: 1, prices: 1 },
             Error::NoActiveMeter(a()),
+            Error::NameTaken(a()),
             Error::NoDataDir,
             Error::Config(std::io::Error::other("x")),
             powercon_store::Error::NotFound("meter", 1).into(),
@@ -515,7 +648,15 @@ mod tests {
             powercon_store::Error::Newer.into(),
             powercon_store::Error::Busy.into(),
             Error::Keychain(a()),
+            Error::Switched,
+            powercon_store::Error::Unconfirmed.into(),
+            powercon_store::Error::Denied(a()).into(),
+            powercon_store::Error::Foreign.into(),
+            powercon_store::Error::Half.into(),
+            powercon_store::Error::Count.into(),
             M::Name.into(),
+            M::Number.into(),
+            M::Count.into(),
             M::DateRange(day).into(),
             M::ValueRange(1).into(),
             M::Kind(day, a()).into(),
@@ -545,15 +686,90 @@ mod tests {
     }
 
     #[test]
-    fn hostile_params_never_panic() {
+    fn no_two_circuits_get_the_same_name() {
         let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
-        s.run(
-            "meter.create",
-            &json!({ "circuit": 1, "number": "A", "installed": "2026-01-01", "start": { "1.8.0": 0 } }),
-        )
-        .unwrap();
-        s.run("reading.create", &json!({ "meter": 1, "date": "2026-02-01", "values": { "1.8.0": 1 } })).unwrap();
+        s.run("circuit.create", &json!({ "name": "A" })).unwrap();
+        for (id, params) in
+            [("circuit.create", json!({ "name": " a " })), ("circuit.rename", json!({ "circuit": 2, "name": "a" }))]
+        {
+            assert_eq!(s.run(id, &params).unwrap_err().to_json()["code"], "name_taken", "{id}");
+        }
+        s.run("circuit.rename", &json!({ "circuit": 1, "name": "a " })).unwrap();
+
+        // A database from before may hold two of one name: both work on, and each keeps it.
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        tx.rename_circuit(2, "a").unwrap();
+        tx.commit().unwrap();
+        drop(store);
+        s.run("circuit.rename", &json!({ "circuit": 2, "name": "a" })).unwrap();
+        let both = json!([{ "id": 1, "name": "a" }, { "id": 2, "name": "a" }]);
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), both);
+    }
+
+    #[test]
+    fn a_name_that_does_not_fit_says_which_and_circuits_are_capped() {
+        let (_dir, s) = session();
+        assert!(fails(&s, "circuit.create", json!({ "name": " " })).contains("circuit name"));
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let meter = json!({ "circuit": 1, "number": " ", "installed": "2026-01-01", "start": { "1.8.0": 0 } });
+        assert!(fails(&s, "meter.create", meter).contains("meter number"));
+
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        for _ in 2..=powercon_model::MAX_CIRCUITS {
+            tx.insert_circuit("x").unwrap();
+        }
+        tx.commit().unwrap();
+        drop(store);
+        assert!(fails(&s, "circuit.create", json!({ "name": "b" })).contains("at most 1000 circuits"));
+    }
+
+    #[test]
+    fn the_sum_names_the_circuit_with_too_many_meters() {
+        use powercon_model::{HtRegister, MAX_METERS, Meter, Removal, Values};
+        let (_dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let day = time::macros::date!(2026 - 01 - 01);
+        let zero = Values::Normal { total: 0 };
+        let meter = Meter {
+            id: 0,
+            number: "A".into(),
+            ht: HtRegister::First,
+            installed: day,
+            start: zero,
+            removed: Some(Removal { date: day, values: zero }),
+            readings: Vec::new(),
+        };
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        for _ in 0..=MAX_METERS {
+            tx.insert_meter(1, &meter).unwrap();
+        }
+        tx.commit().unwrap();
+        drop(store);
+        let e = s.run("consumption.all", &Value::Null).unwrap_err().to_json();
+        assert_eq!((&e["code"], &e["args"]["circuit"]), (&json!("count"), &json!("a")));
+    }
+
+    /// One circuit with a meter, a reading and a price period, each with the id 1.
+    fn one_of_each() -> (tempfile::TempDir, Session) {
+        let (dir, s) = session();
+        let meter = json!({ "circuit": 1, "number": "A", "installed": "2026-01-01", "start": { "1.8.0": 0 } });
+        for (id, params) in [
+            ("circuit.create", json!({ "name": "a" })),
+            ("meter.create", meter),
+            ("reading.create", json!({ "meter": 1, "date": "2026-02-01", "values": { "1.8.0": 1 } })),
+            ("price.create", json!({ "circuit": 1, "from": "2025-01-01", "energy": { "normal": 5 }, "base": 5 })),
+        ] {
+            s.run(id, &params).unwrap();
+        }
+        (dir, s)
+    }
+
+    #[test]
+    fn hostile_params_never_panic() {
         let junk = [
             json!(null),
             json!(-1),
@@ -589,6 +805,8 @@ mod tests {
         ];
         for c in commands() {
             for j in &junk {
+                // Else the deleting commands would leave nothing for the calls after them.
+                let (_dir, s) = one_of_each();
                 let _ = s.run(c.id, j);
                 for id in [json!(1), j.clone()] {
                     for key in keys {

@@ -19,7 +19,7 @@ Source: `Aufgabe.md`. Layout: draft B of `design/entwuerfe.html`, chosen by the 
 
 ## What the app does
 
-- Create, rename and delete circuits. Deleting asks first and names how many readings go with it.
+- Create, rename and delete circuits; each has its own name. Deleting asks first and names how many readings go with it.
 - Add a meter, choose its kind, replace it. Replacing takes the date, the end readings of the old meter and the start readings of the new one in one step. The kind may change with the meter.
 - Enter readings for all active meters on one page. Consumption since the last reading appears while typing. A value below the last one is refused with a hint to replace the meter; an unusually high one only warns.
 - Correct and delete readings. A correction is checked against the readings before and after it.

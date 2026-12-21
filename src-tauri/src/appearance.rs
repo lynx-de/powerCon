@@ -88,7 +88,8 @@ fn font() -> Option<String> {
     };
     let gnome = || {
         use std::process::{Command, Stdio};
-        let mut child = Command::new("gsettings")
+        // shortcut: not looked up in PATH, so a system with it elsewhere (NixOS) gets no GNOME font; add its path here.
+        let mut child = Command::new("/usr/bin/gsettings")
             .args(["get", "org.gnome.desktop.interface", "font-name"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

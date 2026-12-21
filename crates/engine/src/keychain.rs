@@ -1,6 +1,6 @@
 //! The database password in the keychain of the system. It is kept nowhere else.
 
-use powercon_store::Server;
+use powercon_store::{Server, Tls};
 
 use crate::Error;
 
@@ -14,10 +14,16 @@ pub struct Keychain {
     memory: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }
 
-/// A password belongs to one login on one server, so a changed address never gets the password of another.
-fn account(s: &Server) -> String {
+/// A password belongs to one login on one server, so a changed address never gets the password of another. Nor does a
+/// less secure connection get the one of a checked connection.
+pub fn account(s: &Server) -> String {
     // As JSON: no user or host name can look like part of another one.
-    serde_json::json!([s.kind, s.user, s.host, s.port(), s.database]).to_string()
+    let mut account = serde_json::json!([s.kind, s.user, s.host.to_ascii_lowercase(), s.port(), s.database]);
+    // Left out for `verify`: 26.52.01 stored every password without it.
+    if let (Some(fields), true) = (account.as_array_mut(), s.tls != Tls::Verify) {
+        fields.push(serde_json::json!(s.tls));
+    }
+    account.to_string()
 }
 
 #[cfg(not(test))]
@@ -35,9 +41,14 @@ impl Keychain {
         }
     }
 
-    pub fn set(&self, server: &Server, password: &str) -> Result<(), Error> {
+    /// None deletes it.
+    pub fn set(&self, server: &Server, password: Option<&str>) -> Result<(), Error> {
         let _access = self.access.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        Self::entry(server)?.set_password(password).map_err(|e| Error::Keychain(e.to_string()))
+        let entry = Self::entry(server)?;
+        match password.map_or_else(|| entry.delete_credential(), |p| entry.set_password(p)) {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(Error::Keychain(e.to_string())),
+        }
     }
 }
 
@@ -47,8 +58,12 @@ impl Keychain {
         Ok(self.memory.lock().unwrap().get(&account(server)).cloned())
     }
 
-    pub fn set(&self, server: &Server, password: &str) -> Result<(), Error> {
-        self.memory.lock().unwrap().insert(account(server), password.into());
+    pub fn set(&self, server: &Server, password: Option<&str>) -> Result<(), Error> {
+        let mut memory = self.memory.lock().unwrap();
+        match password {
+            Some(password) => memory.insert(account(server), password.into()),
+            None => memory.remove(&account(server)),
+        };
         Ok(())
     }
 }

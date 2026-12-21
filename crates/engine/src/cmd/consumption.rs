@@ -29,16 +29,16 @@ pub const ENTRIES: CommandSpec = CommandSpec {
 
 fn list_entries(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut store = s.lock();
-    let mut tx = s.begin(&mut store)?;
+    let mut store = s.lock()?;
+    let mut tx = s.read(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(entries(&tx.meters(circuit)?)?))
 }
 
 fn years(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut store = s.lock();
-    let mut tx = s.begin(&mut store)?;
+    let mut store = s.lock()?;
+    let mut tx = s.read(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(reading_years(&tx.meters(circuit)?, &tx.prices(circuit)?)?))
 }
@@ -49,12 +49,21 @@ fn all(s: &Session, p: &Value) -> Result<Value, Error> {
     #[serde(deny_unknown_fields)]
     struct Params {}
     let Params {} = params(p)?;
-    let mut store = s.lock();
-    let mut tx = s.begin(&mut store)?;
+    let mut store = s.lock()?;
+    let mut tx = s.read(&mut store)?;
     let mut circuits = Vec::new();
     for (id, name) in tx.circuits()? {
-        let years = reading_years(&tx.meters(id)?, &tx.prices(id)?)?.years;
-        circuits.push((id, name, years));
+        let years = (|| Ok::<_, Error>(reading_years(&tx.meters(id)?, &tx.prices(id)?)?.years))();
+        match years {
+            Ok(years) => circuits.push((id, name, years)),
+            // Only what is wrong with the data: a lost connection is not the circuit's fault.
+            Err(
+                e @ (Error::Model(_) | Error::Store(powercon_store::Error::Database(_) | powercon_store::Error::Count)),
+            ) => {
+                return Err(Error::InCircuit(name, Box::new(e)));
+            }
+            Err(e) => return Err(e),
+        }
     }
     Ok(json!(total_years(&circuits)))
 }

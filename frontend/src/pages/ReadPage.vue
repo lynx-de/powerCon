@@ -19,7 +19,6 @@ const typed = reactive<Record<number, string[]>>({})
 type Message = { tone: 'ok' | 'warning' | 'error' | 'hint', text: string }
 const messages = reactive<Record<number, Message | undefined>>({})
 const isChecking = ref(false)
-const isSaving = ref(false)
 const failed = ref<AppError | null>(null)
 // The page is kept alive, also over midnight.
 onActivated(() => { if (!Object.keys(typed).length) day.value = date(today()) })
@@ -64,7 +63,9 @@ onBeforeUnmount(() => clearTimeout(timer))
 const ready = computed(() => rows.value.filter(({ meter }) => ['ok', 'warning'].includes(messages[meter.id]?.tone ?? '')))
 
 async function save () {
-  isSaving.value = true
+  // Not while a new storage connects: the ids of the later readings would meet the new database.
+  if (s.switching || s.saving) return
+  s.saving = true
   failed.value = null
   let saved = 0
   const on = parseDate(day.value)
@@ -77,7 +78,7 @@ async function save () {
     } catch (e) { failed.value ??= toAppError(e) } // what was typed stays
   }
   await props.store.load()
-  isSaving.value = false
+  s.saving = false
   if (saved) props.store.toast(t('read.saved', saved))
 }
 const icons = { ok: mdiCheck, warning: mdiAlertOutline, error: mdiAlertCircleOutline, hint: undefined }
@@ -89,7 +90,7 @@ const icons = { ok: mdiCheck, warning: mdiAlertOutline, error: mdiAlertCircleOut
       <h1 class="text-title-lg">{{ t('read.title') }}</h1>
       <v-spacer />
       <DateField v-model="day" :label="t('read.date')" class="day" />
-      <v-btn type="submit" color="accent" :prepend-icon="mdiCheck" :disabled="!ready.length || isChecking" :loading="isSaving">
+      <v-btn type="submit" color="accent" :prepend-icon="mdiCheck" :disabled="!ready.length || isChecking || !!s.switching" :loading="s.saving">
         <RuText :text="t('read.save', ready.length)" />
       </v-btn>
     </header>
@@ -103,7 +104,7 @@ const icons = { ok: mdiCheck, warning: mdiAlertOutline, error: mdiAlertCircleOut
       <div class="fields">
         <v-text-field
           v-for="(r, i) in registers(kindOf(meter.start))" :key="r" :model-value="textsOf(meter)[i]" :label="registerName(r, meter.ht)" suffix="kWh"
-          inputmode="decimal" autocomplete="off" persistent-hint :disabled="isSaving" :error="messages[meter.id]?.tone === 'error'"
+          inputmode="decimal" autocomplete="off" persistent-hint :disabled="s.saving" :error="messages[meter.id]?.tone === 'error'"
           :hint="t('read.last', { value: reading(valueOf(last(meter).values, r) ?? 0), date: date(last(meter).date) })" @update:model-value="type(meter, i, $event)"
         />
       </div>

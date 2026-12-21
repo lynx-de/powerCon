@@ -51,6 +51,22 @@ describe('the window', () => {
     expect(page.text()).toContain('Sprache')
   })
 
+  it('offers to replace settings that cannot be read', async () => {
+    let broken = true
+    mockIPC((cmd, args) => {
+      const { id } = (args ?? {}) as { id?: string }
+      if (cmd === 'appearance') return null
+      if (id === 'settings.reset') { broken = false; return { language: null, accent: null, dark: null, server: null } }
+      if (broken) throw { code: 'config', args: {}, message: 'config.json: expected value' }
+      return []
+    })
+    await start()
+    expect(page.find('[role="alert"]').text()).toContain('config.json: expected value')
+    await click('Einstellungen ersetzen')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.text()).toContain('Noch kein Stromkreis angelegt')
+  })
+
   it('shows why the data cannot be read', async () => {
     mockIPC(() => { throw { code: 'storage', args: {}, message: 'disk full' } })
     await start()
@@ -213,6 +229,47 @@ describe('the window', () => {
     expect(page.text()).toContain('1.398,00\xa0€')
   })
 
+  it('shows the change against the year before and marks calculated costs', async () => {
+    const data = sample()
+    data[0]!.prices!.push({ id: 2, from: '2025-07-01', energy: { normal: 400_000 }, base: 12_000_000 })
+    installMock(data)
+    await start()
+    expect(page.text()).toMatch(/[+−-]\d+(,\d)?\s%/)
+    expect(page.text()).toContain('berechnet')
+  })
+
+  it('loads the other circuits when the prices of one cannot be read, and names it', async () => {
+    installMock()
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    tauri.invoke = (cmd, args) => {
+      const { id, params } = (args ?? {}) as { id?: string, params?: { circuit: number } }
+      if (id === 'price.list' && params?.circuit === 1) return Promise.reject({ code: 'storage', args: {}, message: 'bad row' })
+      if (id === 'consumption.all') return Promise.reject({ code: 'storage', args: { circuit: 'Haushalt' }, message: 'bad row' })
+      return invoke(cmd, args)
+    }
+    await start()
+    expect(page.text()).toContain('Wallbox')
+    expect(page.find('[role="alert"]').text()).toContain('bad row')
+    await click('Alle Stromkreise')
+    expect(page.find('[role="alert"]').text()).toContain('Haushalt: Die Daten')
+    await click('Strompreise')
+    expect(page.text()).not.toContain('Noch kein Preiszeitraum angelegt')
+    await click('Haushalt', '.v-navigation-drawer .v-list-item')
+    await click('Mehr zum Stromkreis')
+    await click('Stromkreis löschen')
+    expect(page.text()).toContain('Auch die Preiszeiträume werden gelöscht.')
+  })
+
+  it('offers the entries of a row menu as menu items', async () => {
+    installMock()
+    await start()
+    await click('Mehr zum Stromkreis')
+    expect(page.find('[role="menu"]').exists()).toBe(true)
+    expect(page.findAll('[role="menuitem"]').length).toBeGreaterThan(1)
+    expect(page.find('[role="menu"] [role="listitem"]').exists()).toBe(false)
+  })
+
   it('checks and changes the storage, and leads there when the server cannot be reached', async () => {
     installMock([])
     await start()
@@ -246,6 +303,131 @@ describe('the window', () => {
     expect(page.text()).toContain('Der Datenbankserver ist nicht erreichbar: connection refused')
     await click('Speicherort ändern')
     expect(page.text()).toContain('Auf diesem Computer')
+  })
+
+  it('says where entries go while a new storage connects, and then shows nothing of the old one', async () => {
+    installMock()
+    await start()
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    let finish = () => {}
+    tauri.invoke = async (cmd, args) => {
+      if (['storage.change', 'circuit.list'].includes((args as { id?: string } | undefined)?.id ?? '')) await new Promise<void>(resolve => { finish = resolve })
+      return invoke(cmd, args)
+    }
+    await click('Einstellungen')
+    await click('Diesen Speicherort verwenden')
+    expect(page.text()).toContain('landet noch am bisherigen')
+    finish()
+    await settle()
+    expect(page.text()).not.toContain('landet noch am bisherigen')
+    expect(page.text()).not.toContain('Wallbox')
+    finish()
+    await settle()
+    expect(page.text()).toContain('Wallbox')
+  })
+
+  /** Holds back the answer of command `held` until `release`; `sent` lists every command. */
+  function holdBack (held: string) {
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    const sent: string[] = []
+    const waiting: (() => void)[] = []
+    tauri.invoke = async (cmd, args) => {
+      const id = (args as { id?: string } | undefined)?.id ?? ''
+      sent.push(id)
+      if (id === held) await new Promise<void>(resolve => { waiting.push(resolve) })
+      return invoke(cmd, args)
+    }
+    return { sent, release: async () => { waiting.splice(0).forEach(resolve => resolve()); await settle() } }
+  }
+  /** "Ablesen" is reached from a circuit. */
+  const openRead = async () => { await click('Haushalt', '.v-navigation-drawer .v-list-item'); await click('Ablesen') }
+  const wallbox = () => page.find<HTMLInputElement>('[aria-label="Wallbox"] input').element.value
+  const use = () => page.findAll('button').find(b => b.text().includes('Diesen Speicherort verwenden'))!
+
+  it('drops what was typed for the meters of the storage it has left', async () => {
+    installMock()
+    await start()
+    await openRead()
+    await type('1.8.0', '5.000')
+    await click('Einstellungen')
+    await click('Diesen Speicherort verwenden')
+    await openRead()
+    expect(wallbox()).toBe('')
+  })
+
+  it('saves no reading while the storage is being changed', async () => {
+    installMock()
+    await start()
+    const { sent, release } = holdBack('storage.change')
+    await click('Einstellungen')
+    await click('Diesen Speicherort verwenden')
+    await openRead()
+    await type('1.8.0', '5.000')
+    await page.find('form').trigger('submit')
+    await settle()
+    expect(sent).not.toContain('reading.create')
+    await release()
+    expect(wallbox()).toBe('')
+  })
+
+  it('does not change the storage while readings are being saved', async () => {
+    installMock()
+    await start()
+    const { sent, release } = holdBack('reading.create')
+    await openRead()
+    await type('1.8.0', '5.000')
+    await page.find('form').trigger('submit')
+    await settle()
+    await click('Einstellungen')
+    expect(use().attributes('disabled')).toBeDefined()
+    await use().trigger('click')
+    await settle()
+    expect(sent).not.toContain('storage.change')
+    await release()
+    expect(use().attributes('disabled')).toBeUndefined()
+  })
+
+  it('tells why a change of the storage failed, also after the settings were left', async () => {
+    installMock()
+    await start()
+    const { release } = holdBack('storage.change')
+    await click('Einstellungen')
+    await click('PostgreSQL')
+    await type('Server', 'offline')
+    await type('Datenbank', 'powercon')
+    await type('Benutzer', 'ich')
+    await click('Diesen Speicherort verwenden')
+    await openRead()
+    await click('Einstellungen')
+    expect(use().classes(), 'still busy').toContain('v-btn--loading')
+    expect(page.find<HTMLInputElement>('.v-card input[type="text"]').element.value, 'where it goes').toBe('offline')
+    await openRead()
+    await release()
+    expect(page.find('[role="alert"]').text()).toContain('Der Speicherort wurde nicht gewechselt. Der Datenbankserver ist nicht erreichbar')
+    await click('Einstellungen')
+    expect(page.text()).toContain('Der Datenbankserver ist nicht erreichbar')
+    expect(use().classes()).not.toContain('v-btn--loading')
+    await openRead()
+    expect(page.text(), 'gone once seen in the settings').not.toContain('Der Speicherort wurde nicht gewechselt')
+  })
+
+  it('reads the data again when it is not known whether a change was saved', async () => {
+    installMock([])
+    await start()
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    tauri.invoke = async (cmd, args) => {
+      const result = await invoke(cmd, args)
+      if ((args as { id?: string } | undefined)?.id === 'circuit.create') throw { code: 'unconfirmed', args: {}, message: '' }
+      return result
+    }
+    await click('Stromkreis anlegen')
+    await type('Name', 'Garage')
+    await submit()
+    expect(dialog().text()).toContain('Bitte erst nachsehen')
+    expect(page.find('.v-navigation-drawer').text()).toContain('Garage')
   })
 
   it('offers only the look the system does not decide', async () => {

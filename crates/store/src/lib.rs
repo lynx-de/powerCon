@@ -15,7 +15,8 @@ use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
 
-use powercon_model::{Energy, HtRegister, Meter, Price, Reading, Removal, Values};
+use futures_util::{StreamExt, TryStreamExt};
+use powercon_model::{Energy, HtRegister, MAX_CIRCUITS, MAX_METERS, Meter, Price, Reading, Removal, Values};
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::mysql::MySqlRow;
 use sqlx::postgres::PgRow;
@@ -34,6 +35,8 @@ static MYSQL: Migrator = sqlx::migrate!("migrations/mysql");
 const LIMIT: Duration = Duration::from_secs(10);
 /// Creating the tables; MySQL cannot undo half of it.
 const MIGRATION_LIMIT: Duration = Duration::from_secs(60);
+/// Twice the readings a circuit may have; a database that sends more does not fill the memory.
+const MAX_ROWS: usize = 2 * powercon_model::MAX_READINGS;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -57,6 +60,17 @@ pub enum Error {
     Newer,
     #[error("another powerCon is saving; try again")]
     Busy,
+    #[error("the connection was lost while saving; look whether the change is there before you repeat it")]
+    Unconfirmed,
+    #[error("the user lacks a right on the database: {0}")]
+    Denied(String),
+    #[error("another program uses the database; powerCon needs one of its own")]
+    Foreign,
+    #[error("creating the tables was interrupted; use a new, empty database or empty this one")]
+    Half,
+    /// More circuits or meters than the model allows; nothing more is read for them.
+    #[error("{}", powercon_model::Error::Count)]
+    Count,
 }
 
 /// Text a server sends, cut to one short line: it comes from outside.
@@ -83,6 +97,7 @@ impl From<sqlx::Error> for Error {
                     }
                     // A lock the command waited for in vain; 5, 261 and 517 are SQLITE_BUSY.
                     ("55P03" | "5" | "261" | "517", _) | (_, Some(1205)) => Error::Busy,
+                    ("42501", _) | (_, Some(1044 | 1142)) => Error::Denied(short(e.message())),
                     _ => Error::Database(sqlx::Error::Database(e)),
                 }
             }
@@ -95,7 +110,8 @@ impl From<MigrateError> for Error {
     fn from(e: MigrateError) -> Error {
         match e {
             MigrateError::VersionMissing(_) => Error::Newer,
-            MigrateError::Execute(e) => e.into(),
+            MigrateError::Dirty(_) => Error::Half,
+            MigrateError::Execute(e) | MigrateError::ExecuteMigration(e, _) => e.into(),
             e => Error::Migration(e),
         }
     }
@@ -119,6 +135,22 @@ macro_rules! each {
             }
         }
     };
+}
+
+/// Binds `args` to a query of any kind.
+macro_rules! bind {
+    ($query:expr, $args:expr) => {{
+        let mut query = $query;
+        for arg in $args {
+            query = match *arg {
+                Arg::Int(v) => query.bind(v),
+                Arg::Date(v) => query.bind(v),
+                Arg::Text(v) => query.bind(v),
+                Arg::Bool(v) => query.bind(v),
+            };
+        }
+        query
+    }};
 }
 
 /// PostgreSQL has `$1`, `$2` … where the others have `?`. No text of this crate holds a `?` otherwise.
@@ -175,16 +207,28 @@ pub struct Store {
 }
 
 impl Store {
-    /// Opens the SQLite file `path`, creates it when missing and brings its tables up to date.
+    /// Opens the SQLite file `path`, creates it when missing, for this user only, and brings its tables up to date.
     pub fn open(path: &Path) -> Result<Store, Error> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
+        }
+        // SQLite gives its journal the permissions of the file. An existing file must not even be opened here:
+        // closing it would drop the locks another connection of this process holds.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path) {
+                Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
+                _ => {}
+            }
         }
         let link = Link::new(Duration::MAX)?;
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
             .foreign_keys(true)
+            // The file may come from anywhere: its schema calls no functions with side effects.
+            .pragma("trusted_schema", "OFF")
             .busy_timeout(Duration::from_secs(5));
         let mut conn = link.wait(options.connect())?;
         link.wait(SQLITE.run(&mut conn))?;
@@ -194,6 +238,11 @@ impl Store {
     /// Connects to a database on a server and brings its tables up to date.
     pub fn connect(server: &Server, password: Option<&str>) -> Result<Store, Error> {
         let (mut conn, link) = Self::link(server, password)?;
+        match used(&mut conn, &link) {
+            // Another powerCon may be creating the tables right now; the migration waits for it and looks again.
+            Ok(_) | Err(Error::Half) => {}
+            Err(e) => return Err(e),
+        }
         match &mut conn {
             Conn::Sqlite(_) => {}
             Conn::Postgres(conn) => link.wait_for(MIGRATION_LIMIT, POSTGRES.run(conn))?,
@@ -205,22 +254,24 @@ impl Store {
     /// Whether `connect` would work, without creating tables.
     pub fn check(server: &Server, password: Option<&str>) -> Result<(), Error> {
         let (mut conn, link) = Self::link(server, password)?;
-        let sql = "SELECT MAX(version) FROM _sqlx_migrations";
-        let version: Result<Option<i64>, Error> =
-            each!(&mut conn, |conn, sql| link.wait(sqlx::query_scalar(sql).fetch_one(conn)));
-        let migrator = match server.kind {
-            Kind::Postgres => &POSTGRES,
-            Kind::Mysql => &MYSQL,
-        };
-        match version {
-            Ok(version) if version > migrator.iter().map(|m| m.version).max() => Err(Error::Newer),
-            // No such table: powerCon has not used this database yet.
-            Err(Error::Database(sqlx::Error::Database(e)))
-                if matches!(e.code().as_deref(), Some("42P01" | "42S02")) =>
-            {
-                Ok(())
+        if used(&mut conn, &link)? {
+            return Ok(());
+        }
+        // May the user create the tables?
+        match conn {
+            Conn::Sqlite(_) => Ok(()),
+            Conn::Postgres(_) => {
+                let sql = "SELECT has_schema_privilege(current_schema(), 'CREATE')";
+                match fetch::<(Option<bool>,)>(&mut conn, &link, sql, &[])?.first() {
+                    Some((Some(true),)) => Ok(()),
+                    _ => Err(Error::Denied("it may not create tables".into())),
+                }
             }
-            version => version.map(|_| ()),
+            // Never creates anything: the same column twice is an error, which comes after the one for the right.
+            Conn::MySql(_) => match statement(&mut conn, &link, "CREATE TABLE powercon_check (a INT, a INT)") {
+                Err(Error::Database(sqlx::Error::Database(e))) if e.code().as_deref() == Some("42S21") => Ok(()),
+                result => result,
+            },
         }
     }
 
@@ -240,11 +291,21 @@ impl Store {
         }
     }
 
-    /// Everything happens in a transaction. It takes the write lock at once, so what a command read and checked
+    /// Begins a transaction that may write. It takes the write lock at once, so what a command read and checked
     /// is still true when it writes, also with a second powerCon on the same database.
     pub fn begin(&mut self) -> Result<Tx<'_>, Error> {
+        self.transaction(true)
+    }
+
+    /// Begins a transaction that only reads: it sees one state of the data and does not wait for one that writes.
+    pub fn read(&mut self) -> Result<Tx<'_>, Error> {
+        self.transaction(false)
+    }
+
+    fn transaction(&mut self, write: bool) -> Result<Tx<'_>, Error> {
         // A connection that ended since the last command: nothing was sent yet, so a new one is safe.
-        let mut started = if self.link.broken.get() { Err(Error::Unreachable(String::new())) } else { self.start() };
+        let mut started =
+            if self.link.broken.get() { Err(Error::Unreachable(String::new())) } else { self.start(write) };
         if let (Err(_), true, Some((server, password))) = (&started, self.link.broken.get(), &self.server) {
             if self.retry_after.is_some_and(|t| std::time::Instant::now() < t) {
                 return Err(Error::Unreachable(format!("tried less than {} seconds ago", LIMIT.as_secs())));
@@ -256,7 +317,7 @@ impl Store {
                     return Err(e);
                 }
             }
-            started = self.start();
+            started = self.start(write);
         }
         started?;
         Ok(Tx { conn: &mut self.conn, link: &self.link, open: true })
@@ -264,9 +325,21 @@ impl Store {
 }
 
 impl Store {
-    /// Begins a transaction that holds the write lock.
-    fn start(&mut self) -> Result<(), Error> {
+    /// Begins a transaction; one to `write` holds the write lock.
+    fn start(&mut self, write: bool) -> Result<(), Error> {
         let (conn, link) = (&mut self.conn, &self.link);
+        if !write {
+            let sql = match conn {
+                Conn::Sqlite(_) => "BEGIN",
+                Conn::Postgres(_) => "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+                Conn::MySql(_) => {
+                    // The default, unless the server was set to less. For the next transaction only.
+                    statement(conn, link, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")?;
+                    "START TRANSACTION READ ONLY"
+                }
+            };
+            return statement(conn, link, sql);
+        }
         if let Conn::Sqlite(_) = conn {
             return statement(conn, link, "BEGIN IMMEDIATE");
         }
@@ -278,6 +351,50 @@ impl Store {
         }
         locked
     }
+}
+
+/// Whether powerCon has used the database on a server before. An error when it cannot use it.
+fn used(conn: &mut Conn, link: &Link) -> Result<bool, Error> {
+    let migrator = match conn {
+        Conn::Sqlite(_) => &SQLITE,
+        Conn::Postgres(_) => &POSTGRES,
+        Conn::MySql(_) => &MYSQL,
+    };
+    let sql = "SELECT version, checksum, success FROM _sqlx_migrations";
+    let rows: Vec<(i64, Vec<u8>, bool)> = match fetch(conn, link, sql, &[]) {
+        // No such table.
+        Err(Error::Database(sqlx::Error::Database(e))) if matches!(e.code().as_deref(), Some("42P01" | "42S02")) => {
+            return Ok(false);
+        }
+        rows => rows?,
+    };
+    if rows.is_empty() {
+        return Ok(false);
+    }
+    // Other programs with sqlx have a table of this name too, but not with the first migration of powerCon.
+    let first = migrator.iter().next();
+    if !rows.iter().any(|(version, sum, _)| first.is_some_and(|m| m.version == *version && *m.checksum == **sum)) {
+        return Err(Error::Foreign);
+    }
+    if rows.iter().any(|(version, ..)| !migrator.version_exists(*version)) {
+        return Err(Error::Newer);
+    }
+    if rows.iter().any(|(.., success)| !success) {
+        return Err(Error::Half);
+    }
+    Ok(true)
+}
+
+/// The rows of a query, at most `MAX_ROWS`.
+// shortcut: a single row may be as large as the server likes, sqlx reads it whole; cap it when sqlx can.
+fn fetch<T: Record>(conn: &mut Conn, link: &Link, sql: &'static str, args: &[Arg]) -> Result<Vec<T>, Error> {
+    let rows: Vec<T> = each!(conn, |conn, sql| {
+        link.wait(bind!(sqlx::query_as(sql), args).fetch(conn).take(MAX_ROWS + 1).try_collect())
+    })?;
+    if rows.len() > MAX_ROWS {
+        return Err(Error::Database(sqlx::Error::Decode(format!("more than {MAX_ROWS} rows").into())));
+    }
+    Ok(rows)
 }
 
 fn statement(conn: &mut Conn, link: &Link, sql: &'static str) -> Result<(), Error> {
@@ -324,22 +441,6 @@ impl From<Date> for Arg<'_> {
     }
 }
 
-/// Binds `args` to a query of any kind.
-macro_rules! bind {
-    ($query:expr, $args:expr) => {{
-        let mut query = $query;
-        for arg in $args {
-            query = match *arg {
-                Arg::Int(v) => query.bind(v),
-                Arg::Date(v) => query.bind(v),
-                Arg::Text(v) => query.bind(v),
-                Arg::Bool(v) => query.bind(v),
-            };
-        }
-        query
-    }};
-}
-
 /// A row that can be read from every kind of database.
 trait Record:
     for<'r> FromRow<'r, SqliteRow> + for<'r> FromRow<'r, PgRow> + for<'r> FromRow<'r, MySqlRow> + Send + Unpin
@@ -375,13 +476,17 @@ fn price_columns(energy: Energy) -> (i64, Option<i64>) {
 
 impl Tx<'_> {
     pub fn commit(mut self) -> Result<(), Error> {
-        statement(self.conn, self.link, "COMMIT")?;
+        statement(self.conn, self.link, "COMMIT").map_err(|e| match e {
+            // The server may have saved it, only its answer is missing.
+            Error::Unreachable(_) | Error::Tls(_) => Error::Unconfirmed,
+            e => e,
+        })?;
         self.open = false;
         Ok(())
     }
 
     fn rows<T: Record>(&mut self, sql: &'static str, args: &[Arg]) -> Result<Vec<T>, Error> {
-        each!(self.conn, |conn, sql| self.link.wait(bind!(sqlx::query_as(sql), args).fetch_all(conn)))
+        fetch(self.conn, self.link, sql, args)
     }
 
     fn execute(&mut self, sql: &'static str, args: &[Arg]) -> Result<(), Error> {
@@ -414,6 +519,9 @@ impl Tx<'_> {
     /// Ids and names, by name. Sorted here: every database has its own order of letters.
     pub fn circuits(&mut self) -> Result<Vec<(i64, String)>, Error> {
         let mut rows: Vec<(i64, String)> = self.rows("SELECT id, name FROM circuit", &[])?;
+        if rows.len() > MAX_CIRCUITS {
+            return Err(Error::Count);
+        }
         rows.sort_by(|a, b| (&a.1, a.0).cmp(&(&b.1, b.0)));
         Ok(rows)
     }
@@ -438,6 +546,10 @@ impl Tx<'_> {
              WHERE circuit_id = ? ORDER BY installed, id",
             &[circuit.into()],
         )?;
+        // Before the readings: each of them is looked up among the meters.
+        if rows.len() > MAX_METERS {
+            return Err(Error::Count);
+        }
         let mut meters = Vec::new();
         for (id, number, ht_second, installed, start_1, start_2, removed, end_1, end_2) in rows {
             let removed = match (removed, end_1) {
@@ -650,8 +762,13 @@ mod tests {
         let (mut store, mut other) = (open(), open());
         store.begin().unwrap().insert_circuit("x").unwrap();
         assert!(other.begin().unwrap().circuits().unwrap().is_empty());
-        let tx = store.begin().unwrap();
+        let mut tx = store.begin().unwrap();
+        tx.insert_circuit("y").unwrap();
         assert!(matches!(other.begin(), Err(Error::Busy)), "someone else is writing");
+        // Reading goes on, also in a powerCon that starts now.
+        for reader in [&mut other, &mut open()] {
+            assert!(reader.read().unwrap().circuits().unwrap().is_empty());
+        }
         drop(tx);
         let mut tx = other.begin().unwrap();
         let b = tx.insert_circuit("b").unwrap();
@@ -673,11 +790,48 @@ mod tests {
         let open = || Store::open(&dir.path().join("new/powercon.db")).unwrap();
         keeps_everything(&open);
         undoes_what_is_not_committed(&open);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.path().join("new/powercon.db")).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600, "nobody else reads it");
+        }
         statement_on(
             &mut open(),
             "INSERT INTO _sqlx_migrations SELECT 99999, description, installed_on, success, checksum, execution_time FROM _sqlx_migrations WHERE version = 1",
         );
         assert!(matches!(Store::open(&dir.path().join("new/powercon.db")), Err(Error::Newer)));
+    }
+
+    #[test]
+    fn a_result_has_a_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&dir.path().join("p.db")).unwrap();
+        let endless = "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n";
+        let mut tx = store.read().unwrap();
+        assert!(tx.rows::<(i64,)>(endless, &[]).unwrap_err().to_string().contains("rows"));
+        assert!(tx.circuits().unwrap().is_empty(), "the connection still works");
+    }
+
+    #[test]
+    fn more_circuits_or_meters_than_the_model_allows_are_not_read() {
+        assert_eq!((MAX_CIRCUITS, MAX_METERS), (1000, 1000), "as in the statements");
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&dir.path().join("p.db")).unwrap();
+        statement_on(
+            &mut store,
+            "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1001) \
+             INSERT INTO circuit (id, name) SELECT i, 'c' FROM n",
+        );
+        statement_on(
+            &mut store,
+            "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1001) \
+             INSERT INTO meter (circuit_id, number, ht_second, installed, start_1, removed, end_1) \
+             SELECT 1, 'm', 0, '2026-01-01', 0, '2026-01-02', 0 FROM n",
+        );
+        let mut tx = store.read().unwrap();
+        assert!(matches!(tx.circuits(), Err(Error::Count)));
+        assert!(matches!(tx.meters(1), Err(Error::Count)));
     }
 
     fn statement_on(store: &mut Store, sql: &'static str) {
@@ -719,18 +873,40 @@ mod tests {
 
         // A connection that ended while the app was idle is replaced.
         let (mut store, mut other) = (open(), open());
-        let (id, kill) = match server.kind {
+        let (own_id, kill) = match server.kind {
             Kind::Postgres => ("SELECT pg_backend_pid()::BIGINT", "SELECT pg_terminate_backend(?::INT)"),
             Kind::Mysql => ("SELECT CAST(CONNECTION_ID() AS SIGNED)", "KILL ?"),
         };
-        let id: i64 = store.begin().unwrap().rows::<(i64,)>(id, &[]).unwrap()[0].0;
-        let kill = AssertSqlSafe(kill.replace('?', &id.to_string()));
-        match &mut other.conn {
-            Conn::Sqlite(_) => {}
-            Conn::Postgres(conn) => drop(other.link.wait(sqlx::raw_sql(kill).execute(conn)).unwrap()),
-            Conn::MySql(conn) => drop(other.link.wait(sqlx::raw_sql(kill).execute(conn)).unwrap()),
-        }
+        let mut end = |id: i64| {
+            let kill = AssertSqlSafe(kill.replace('?', &id.to_string()));
+            match &mut other.conn {
+                Conn::Sqlite(_) => {}
+                Conn::Postgres(conn) => drop(other.link.wait(sqlx::raw_sql(kill).execute(conn)).unwrap()),
+                Conn::MySql(conn) => drop(other.link.wait(sqlx::raw_sql(kill).execute(conn)).unwrap()),
+            }
+        };
+        let id = store.begin().unwrap().rows::<(i64,)>(own_id, &[]).unwrap()[0].0;
+        end(id);
         assert!(store.begin().unwrap().circuits().unwrap().is_empty());
+
+        // One that ends while saving leaves open whether the change is there.
+        let mut tx = store.begin().unwrap();
+        tx.insert_circuit("x").unwrap();
+        let id = tx.rows::<(i64,)>(own_id, &[]).unwrap()[0].0;
+        end(id);
+        assert!(matches!(tx.commit(), Err(Error::Unconfirmed)));
+        assert!(store.begin().unwrap().circuits().unwrap().is_empty());
+
+        // Creating the tables was interrupted, and the tables of another program with sqlx.
+        let is_half = |r: Result<(), Error>| assert!(matches!(r, Err(Error::Half)), "{r:?}");
+        statement_on(&mut other, "UPDATE _sqlx_migrations SET success = FALSE");
+        is_half(check(server, password));
+        is_half(Store::connect(server, Some(password)).map(drop));
+        statement_on(&mut other, "UPDATE _sqlx_migrations SET success = TRUE, version = 2");
+        let is_foreign = |r: Result<(), Error>| assert!(matches!(r, Err(Error::Foreign)), "{r:?}");
+        is_foreign(check(server, password));
+        is_foreign(Store::connect(server, Some(password)).map(drop));
+        statement_on(&mut other, "UPDATE _sqlx_migrations SET version = 1");
 
         // Written by a newer version.
         statement_on(
@@ -754,8 +930,24 @@ mod tests {
         on_a_server(&server, &password);
         // xtask makes the certificate for "localhost" and has it trusted.
         Store::check(&verified(server.clone(), "localhost"), Some(&password)).unwrap();
-        let e = Store::check(&verified(server, "127.0.0.1"), Some(&password)).unwrap_err();
+        let e = Store::check(&verified(server.clone(), "127.0.0.1"), Some(&password)).unwrap_err();
         assert!(matches!(e, Error::Tls(_)), "{e:?}");
+
+        // A user who may connect but not create tables.
+        let mut store = Store::connect(&server, Some(&password)).unwrap();
+        statement_on(&mut store, "CREATE DATABASE bare");
+        let sql = AssertSqlSafe(format!("CREATE ROLE reader LOGIN PASSWORD '{password}'"));
+        let Conn::Postgres(conn) = &mut store.conn else { panic!("not PostgreSQL") };
+        store.link.wait(sqlx::raw_sql(sql).execute(conn)).unwrap();
+        let bare = Server { database: "bare".into(), ..server };
+        Store::check(&bare, Some(&password)).unwrap();
+        may_not_create(&Server { user: "reader".into(), ..bare }, &password);
+    }
+
+    fn may_not_create(server: &Server, password: &str) {
+        for result in [Store::check(server, Some(password)), Store::connect(server, Some(password)).map(drop)] {
+            assert!(matches!(result, Err(Error::Denied(_))), "{result:?}");
+        }
     }
 
     #[test]
@@ -763,6 +955,8 @@ mod tests {
     fn mysql() {
         let (server, password) = test_server(Kind::Mysql, "MYSQL");
         on_a_server(&server, &password);
+        // Nobody may create tables there.
+        may_not_create(&Server { database: "information_schema".into(), ..server.clone() }, &password);
         // Its own certificate, which nobody trusts.
         let e = Store::check(&verified(server, "localhost"), Some(&password)).unwrap_err();
         assert!(matches!(e, Error::Tls(_)), "{e:?}");
@@ -773,6 +967,7 @@ mod tests {
     fn mariadb() {
         let (server, password) = test_server(Kind::Mysql, "MARIADB");
         on_a_server(&server, &password);
+        may_not_create(&Server { database: "information_schema".into(), ..server.clone() }, &password);
         let e = Store::check(&verified(server, "localhost"), Some(&password)).unwrap_err();
         assert!(matches!(e, Error::Tls(_)), "{e:?}");
     }

@@ -10,38 +10,31 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 
 | # | Task | Scope | Status |
 |---|---|---|---|
-| 1 | **Gaps in the `cargo xtask` checks** | Ops | ☐ Open |
+| 1 | **Gaps in the `cargo xtask` checks** | Ops | ✅ Done 2026-12-21 |
 | 2 | **Panic guard of `Session::run` has no test** | Backend | ✅ Done |
 | 3 | **Commands run one at a time** (`src-tauri/src/lib.rs`) | Backend | ✅ Done |
-| 4 | **Missing `frontend/dist` gives a blank window without a message** | Backend | ☐ Open |
+| 4 | **Missing `frontend/dist` gives a blank window without a message** | Backend | ✅ Done 2026-12-21 |
 | 5 | **`powercon --version` prints nothing in a Windows release build** | Backend | ☐ Open |
 | 6 | **CSP allows inline styles** | Frontend | ✖ Dropped |
-| 7 | **Frontend rules nothing enforces** | Frontend | ☐ Open |
+| 7 | **Frontend rules nothing enforces** | Frontend | ✅ Done 2026-12-21 |
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
 | 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
-| 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
-| 11 | **Small findings from the reviews of M2** | Backend, Frontend | ☐ Open |
+| 10 | **Small findings from the reviews of M1** | Backend | ✅ Done 2026-12-22 |
+| 11 | **Small findings from the reviews of M2** | Backend, Frontend | ◐ In progress — macOS/Windows look, `rust-ui` defaults |
 | 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ✅ Done |
-| 13 | **Small findings from the reviews and browser check of M3** | Frontend | ☐ Open |
-| 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ☐ Open |
+| 13 | **Small findings from the reviews and browser check of M3** | Frontend | ✅ Done 2026-12-21 |
+| 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ◐ In progress — keychain on KWallet, macOS and Windows |
+| 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ☐ Open |
+| 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ☐ Open |
+| 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ☐ Open |
+| 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ☐ Open |
 
 ---
 
 <a id="1"></a>
-## 1. Gaps in the `cargo xtask` checks — ☐ Open
+## 1. Gaps in the `cargo xtask` checks — ✅ Done 2026-12-21
 
-**What happens.** The checks can pass although something is wrong:
-
-- `assets` (`xtask/src/assets.rs`): folders named `dist`, `plan` or `target*` are skipped at any depth, not only in the repo root; a folder that cannot be read counts as clean; a path mentioned in running text of `ATTRIBUTION.md` counts as a row.
-- `frontend` (`xtask/src/main.rs`): `npm ci` runs only when the lock file is newer than the installation, so a changed `package.json` without a new lock file goes unnoticed.
-- `cli`: a relative `CARGO_TARGET_DIR` is resolved from the caller's folder, not from the repo root.
-- `ci` does not pass `--locked` to cargo.
-- `layers` (`xtask/src/layers.rs`): the GUI list lacks `tauri-utils`, `tauri-runtime`, `tauri-codegen`, `tauri-macros`, `gdk` and `webview2-com`; no test shows that `layers` and `assets` report a violation.
-- Nothing checks that every crate root carries the `#![deny(clippy::unwrap_used, …)]` block, that `@tauri-apps/api` and the `tauri` crate match, or runs an advisory audit of cargo and npm packages.
-
-**How it was found.** Code review of M0, by reading; not verified at runtime. The code comes from iRetroSync, which has the same gaps.
-
-**Blocked on:** nothing
+`assets` skips build output only where it belongs, fails on an unreadable folder and counts only table rows; `frontend` installs again after a changed `package.json`; `ci` runs with `--locked`, checks the deny blocks and the Tauri versions, and `layers` knows more GUI crates. `cargo xtask audit` checks advisories outside `ci`, see [architecture](architecture.md). What was it: the checks could pass although something was wrong.
 
 <a id="2"></a>
 ## 2. Panic guard of `Session::run` has no test — ✅ Done
@@ -62,18 +55,14 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Done** 2026-12-21: only commands that need the data wait for each other (D23); `a_slow_database_holds_up_only_what_needs_it` in `crates/engine/src/lib.rs`.
 
 <a id="4"></a>
-## 4. Missing `frontend/dist` gives a blank window without a message — ☐ Open
+## 4. Missing `frontend/dist` gives a blank window without a message — ✅ Done 2026-12-21
 
-**What happens.** `src-tauri/build.rs` creates an empty `frontend/dist` so that a fresh clone compiles, and ignores an error while doing so. `cargo run -p powercon` without `cargo xtask frontend` then opens a blank window.
-
-**How it was found.** Code review of M0; not verified at runtime.
-
-**Blocked on:** nothing
+A window built without the frontend does not open: it exits with a message that names `cargo xtask frontend`, see [architecture](architecture.md). What was it: `src-tauri/build.rs` creates an empty `frontend/dist`, and the window stayed blank.
 
 <a id="5"></a>
 ## 5. `powercon --version` prints nothing in a Windows release build — ☐ Open
 
-**What happens.** `apps/powercon/src/main.rs` uses the `windows` subsystem in release builds, which has no console. `powercon-cli --version` works.
+**What happens.** `apps/powercon/src/main.rs` uses the `windows` subsystem in release builds, which has no console. `powercon-cli --version` works. The message of entry 4 about a missing frontend is not seen there either.
 
 **How it was found.** Code review of M0; not verified on Windows.
 
@@ -89,16 +78,9 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Dropped** 2026-12-21 (owner): no security problem. Scripts are limited to the app's own files, `v-html` is forbidden, and the CSP lets styles load nothing from outside.
 
 <a id="7"></a>
-## 7. Frontend rules nothing enforces — ☐ Open
+## 7. Frontend rules nothing enforces — ✅ Done 2026-12-21
 
-**What happens.**
-
-- No lint rule finds UI texts written into a component instead of `frontend/src/locales`.
-- The README asks for Node.js 22, but `frontend/package.json` has no `engines` field.
-
-**How it was found.** Code review of M0.
-
-**Blocked on:** nothing
+ESLint (`vue/no-bare-strings-in-template`, `frontend/eslint.config.js`) rejects UI texts written into a component template, and `frontend/package.json` names the Node.js versions it needs. Texts built in `<script>` are not checked. What was it: neither rule was enforced.
 
 <a id="8"></a>
 ## 8. `npm audit` reports `minimatch` below `@vue/test-utils` — ☐ Open
@@ -122,44 +104,19 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Done** 2026-12-21: such years are incomplete and have no value for 365 days (D10); kWh per day counts only days with a meter.
 
 <a id="10"></a>
-## 10. Small findings from the reviews of M1 — ☐ Open
+## 10. Small findings from the reviews of M1 — ✅ Done 2026-12-22
 
-**What happens.**
-
-- Read-only commands (`circuit.list`, `circuit.show`, `consumption.*`, and `reading.check`, which runs while a value is typed) take the write lock too (`Store::begin`), so they wait up to five seconds for another powerCon that is writing, then fail.
-- `Split::total` and the sums in `crates/model/src/consumption.rs` are plain `i64` additions. An overflow needs millions of meters in one circuit.
-- `circuit.show` shows stored data without `model::check`; in a database changed by hand, only the next change or evaluation reports the error.
-- Circuit names and meter numbers may occur twice. For meters that is wanted (roll-over), for circuits nobody decided it.
-- No cap on the number of circuits, meters and readings. (`Tx::meters` reads all readings of a circuit in one query since M4.)
-- The database file gets the default permissions, so other local users may be able to read it; `trusted_schema` is left on.
-- The command line takes its params as arguments, which other local users can see in the process list. Since M4 `run <id> -` reads them from standard input; nothing stops a password in an argument.
-- `reading.change` warns about the consumption up to the changed reading, not about the one after it.
-- Several readings on one day count as one day each in the average of the warning.
-- `hostile_params_never_panic` runs all commands on one database, so later calls meet fewer records.
-- The error for a bad name does not say whether the circuit or the meter number is meant.
-
-**How it was found.** Code and security review of M1, by reading.
-
-**Blocked on:** nothing
+No two circuits can be given the same name (D24 in [decisions.md](decisions.md), owner); meter numbers may occur twice (roll-over). The other points were done on 2026-12-21, see [Data](architecture.md#data). Was it: small findings from the code and security review of M1.
 
 <a id="11"></a>
-## 11. Small findings from the reviews of M2 — ☐ Open
+## 11. Small findings from the reviews of M2 — ◐ In progress
 
-**What happens.**
+Done on 2026-12-21: settings changes are locked against each other and no longer follow a link, a too large or broken `config.json` is named and can be replaced (`settings.reset`), `gsettings` has a fixed path, the date picker opens beside the field, the mock follows the core, and HT/NT meters have more tests.
 
-- `Settings::save` (`crates/engine/src/settings.rs`) always uses `config.json.new` and follows a link of that name. When the window and the command line change settings at the same moment, one change can get lost.
-- A `config.json` above 64 KiB is reported as "EOF while parsing" instead of too large. It is not overwritten.
-- The look of the system was tried on Linux only. The Windows part of `src-tauri/src/appearance.rs` compiles, the macOS part could not be compiled on Linux.
-- `gsettings` is found through `PATH` (`src-tauri/src/appearance.rs`).
-- A broken `config.json` is reported only on the settings page, and the window offers no way to replace it.
-- The date picker covers the action button of the dialog behind it.
-- `frontend/src/mock.ts` ignores `confirm` and does not trim meter numbers, unlike the core.
-- `since_last` and `entries` are tested with an HT/NT meter only in one case each.
+**What is left.**
+
+- The look of the system was tried on Linux only. The Windows part of `src-tauri/src/appearance.rs` compiles, the macOS part could not be compiled on Linux. Needs both systems.
 - Ghost buttons get a frame from the `VBtn` default of the design system; `frontend/src/App.vue` takes it away, and the second focus frame inside text fields and the cut-off one in the drawer too. It also sets the text size of the items there. All of it belongs in the `rust-ui` skill.
-
-**How it was found.** Code and security review of M2, by reading.
-
-**Blocked on:** nothing
 
 <a id="12"></a>
 ## 12. Texts of database errors may name connection data — ✅ Done
@@ -171,44 +128,68 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Done** 2026-12-21: connections are built from fields, never from a URL, and nothing prints the connect options. A server's text may name host and user, never the password; `a_server_that_is_not_there_or_not_named` and `a_server_that_fails_changes_nothing` check it, and the container tests check it for a refused login.
 
 <a id="13"></a>
-## 13. Small findings from the reviews and browser check of M3 — ☐ Open
+## 13. Small findings from the reviews and browser check of M3 — ✅ Done 2026-12-21
 
-**What happens.**
+The row menu of a price period stays in sight in a narrow window (the tables themselves still scroll sideways), row menus are menus with menu items, a price that cannot be read no longer fails the window load, `consumption.all` names the circuit that fails, "Alle Stromkreise" compares with the period that ends the year before ([D16](decisions.md)), and the mock gives `change` and `calculated`. No change for the "form field without a label" report: every input has a label; the browser means the second, `aria-hidden` label that Vuetify's fields draw, and the caption of the radio group, which the group names through `aria-labelledby`.
 
-- At 800 px width the price and year tables scroll sideways; the action menu of a price period is off screen until then.
-- Row menus expose their entries as list items, not menu items, and the browser reports form fields without a label.
-- `price.list` sits outside the per-circuit `try` of `frontend/src/store.ts`: one unreadable price row fails the whole window load.
-- `consumption.all` fails without naming the circuit whose data does not pass the check.
-- "Alle Stromkreise" compares a year with the entry before it; with merged periods such as "2024–2025" a change can be missing.
-- `frontend/src/mock.ts` never gives `change` or `calculated`, so no UI test covers them.
+<a id="14"></a>
+## 14. Small findings from the reviews and browser check of M4 — ◐ In progress
 
-**How it was found.** Code and security review and browser check of M3.
+**What is left.** The keychain was not tried with KWallet, macOS or Windows. The owner can try KWallet on the KDE desktop; macOS and Windows need other computers.
+
+**Done** 2026-12-22, see [Data](architecture.md#data) and D20, D22, D23 in [decisions.md](decisions.md):
+
+- `storage.check` finds out whether the user may create tables. A missing right, tables created only half, the database of another program and a `COMMIT` without an answer have their own messages; after the last one the window reads the data again.
+- A stored password counts only for the kind of connection it was entered for and for a host name in any case, stays in the keychain when `storage.change` leaves its server (owner), and the previous one is put back when the settings cannot be saved. `PGPASSWORD` is never sent.
+- A command that waited while the storage changed is refused, and the window says where entries go while a new one connects; after the switch it drops the old data at once.
+- A query gives at most 200,000 rows, `run <id> -` refuses more than 1 MiB, and `cargo xtask databases` has a random password and keeps the key off the disk.
+- With GNOME Keyring in a container, keeping, using and removing a password works; without a session bus or a secret service the message says so.
+
+**No change, on purpose.** An unreadable `config.json` can be replaced since entry 11. MySQL and MariaDB cannot undo half a migration, and emptying the database is left to the user. `sqlx` offers no way to unset the other `PG…` variables or to limit a single row. An I/O error of kind `InvalidData` on a connection comes only from TLS. `storage.change` waits for the command that uses the old database. The design system has no green, so success and information share a colour; for the fields without a label see entry 13.
+
+**How it was found.** Code and security review and browser check of M4, and the reviews of entry 3.
+
+**Blocked on:** a manual trial by the owner
+
+<a id="15"></a>
+## 15. One circuit that cannot be read keeps the whole window from loading — ☐ Open
+
+**What happens.** In `circuit()` of `frontend/src/store.ts`, `circuit.show` stands outside the `try`, so one meter row that cannot be read fails the load of all circuits. The same happens when a change from outside left more than 1000 circuits, or more than 1000 meters in one circuit: `circuit.list` or `circuit.show` then fails with `count`, and `circuit.delete` too, so the window offers no way out.
+
+**How it was found.** Work on entries 13 and 14, by reading; not verified at runtime.
 
 **Blocked on:** nothing
 
-<a id="14"></a>
-## 14. Small findings from the reviews and browser check of M4 — ☐ Open
+<a id="16"></a>
+## 16. `powercon` panics when there is no display — ☐ Open
+
+**What happens.** Without a display, `run_app` (`src-tauri/src/lib.rs`) ends with a panic inside `tao`/GTK and exit code 101 instead of a message. It breaks the rule "never crash", though the panic is not in our code.
+
+**How it was found.** Seen at runtime while fixing the review findings of entry 4.
+
+**Blocked on:** nothing
+
+<a id="17"></a>
+## 17. Migration checksums may depend on the line endings of the checkout — ☐ Open
+
+**What happens.** The repo has no `.gitattributes`. A Windows checkout with `autocrlf` may give the files in `crates/store/migrations` other checksums, so a Windows build could take a database created on Linux for the one of another program.
+
+**How it was found.** Code review of entries 1 to 14, by reading; how `sqlx` treats line endings was not checked.
+
+**Blocked on:** nothing; settle it before the Windows package in M5.
+
+<a id="18"></a>
+## 18. Small findings from working through entries 1 to 14 — ☐ Open
 
 **What happens.**
 
-- A `config.json` that cannot be read now stops every command that needs data, also with the local file, because it says where the data is. The window offers no way to replace it (see 11).
-- MySQL and MariaDB cannot undo half a migration. A lost connection while the tables are created leaves the database "dirty"; then only removing the row in `_sqlx_migrations` and the tables by hand helps, and the window shows the general storage error.
-- A `COMMIT` without an answer is reported as "unreachable", though the server may have saved it. Trying again can create a circuit twice.
-- `storage.check` does not find out whether the user may create tables; `storage.change` then fails on first use.
-- `_sqlx_migrations` is the general table name of sqlx. A database another sqlx program already uses shows "newer version", and powerCon would lock its rows.
-- A password that is no longer used stays in the keychain (D20). The key does not hold `tls`, so whoever can change `config.json` can turn the check or TLS off for a stored password; host names differing only in case get two entries.
-- sqlx still reads `PGPASSWORD`, `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY`, `PGOPTIONS` and `PGAPPNAME` from the environment; `PGPASSWORD` is used when the keychain holds none.
-- Results from a server have no cap on rows or text size; the time limit does not bound memory.
-- Every I/O error of kind `InvalidData` is reported as a TLS error.
-- `run <id> -` cuts standard input at 1 MiB without saying so.
-- `cargo xtask databases`: the password is a 64-bit hash of the process id, the throwaway key in `target/xtask-databases.pem` has default permissions.
-- The keychain was not tried for real (tests use one in memory): not with KWallet or GNOME Keyring, not on macOS or Windows, not on Linux without a secret service.
-- `storage.change`, also to the local file, waits for a data command that waits for its server, so for up to ten seconds or more when several are queued. A command queued before the switch runs on the new database afterwards, with ids from the old one.
-- While a new server is connecting, the window neither blocks nor warns: a reading entered then goes to the old database and is out of sight after the switch (D23).
-- `storage.check` with `tls: "off"` and no password uses the stored password over a connection without TLS.
-- `storage.change` keeps the password in the keychain before it saves `config.json`; when saving fails, the password stays.
-- Settings page: success and the warning for unchecked TLS show in the same blue as information; the browser reports form fields without a label while the form renders.
+- `errorText` (`frontend/src/format.ts`) formats every `max` as kWh, so the text for too many price periods (`price_count`) names an energy instead of a number.
+- After a dialog opened from a row menu closes, the focus is on `BODY` instead of the menu button (`CircuitPage.vue`, `PricesPage.vue`; seen in the browser).
+- A `config.json` that breaks while the window is open is reported only on the settings page; the button to replace it comes after a restart (`changeSettings` in `frontend/src/store.ts`).
+- `Settings` replaces `config.json` with a file of default permissions, so a stricter mode set by the user is lost. The file holds host and user, never the password.
+- `cargo xtask databases` writes its certificate to `target/` in the repo and ignores `CARGO_TARGET_DIR`; without that folder it may fail.
+- The isolation level for reads on MySQL and MariaDB has no test against a server set to `READ-COMMITTED`.
 
-**How it was found.** Code and security review and browser check of M4, and the reviews of entry 3.
+**How it was found.** Work on and reviews of entries 1 to 14; where nothing else is said, by reading.
 
 **Blocked on:** nothing

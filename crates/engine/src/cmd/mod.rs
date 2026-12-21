@@ -40,6 +40,7 @@ pub fn commands() -> &'static [CommandSpec] {
         consumption::ENTRIES,
         settings::SHOW,
         settings::CHANGE,
+        settings::RESET,
         storage::CHECK,
         storage::CHANGE,
     ]

@@ -6,7 +6,7 @@ In development: recording, electricity prices, consumption and cost per reading 
 
 ## Build
 
-Needs Rust 1.95, Node.js 22 and on Linux WebKitGTK (`webkit2gtk-4.1`, with development files).
+Needs Rust 1.95, Node.js 22.22.2 or later and on Linux WebKitGTK (`webkit2gtk-4.1`, with development files).
 
 ```sh
 cargo xtask frontend                       # the window's frontend, embedded by the app
@@ -18,4 +18,4 @@ Data lives in the system's folder for app data; `POWERCON_DATA_DIR` names anothe
 
 ## Develop
 
-`cargo xtask ci` before every commit. `cargo xtask databases` runs the storage tests against PostgreSQL, MySQL and MariaDB and needs Docker. Rules: [CLAUDE.md](CLAUDE.md). Decisions: [docs/decisions.md](docs/decisions.md). Architecture: [docs/architecture.md](docs/architecture.md).
+`cargo xtask ci` before every commit. `cargo xtask databases` runs the storage tests against PostgreSQL, MySQL and MariaDB and needs Docker. `cargo xtask audit` checks the cargo and npm packages for security advisories; it needs the network and [cargo-deny](https://github.com/EmbarkStudios/cargo-deny). Rules: [CLAUDE.md](CLAUDE.md). Decisions: [docs/decisions.md](docs/decisions.md). Architecture: [docs/architecture.md](docs/architecture.md).

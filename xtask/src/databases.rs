@@ -1,6 +1,5 @@
 //! The storage tests against PostgreSQL, MySQL and MariaDB, each in a fresh Docker container.
 
-use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::process::Command;
 
@@ -11,8 +10,9 @@ const SERVERS: &[(&str, u16, &str)] = &[
     ("POWERCON_TEST_MARIADB", 23307, "mariadb:11.8"),
 ];
 
-/// A certificate for "localhost" and its key, as one PEM text. The MariaDB image has openssl.
-const CERTIFICATE: &str = "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+/// A random password on the first line, then the key of a certificate for "localhost" and the certificate as PEM. The
+/// MariaDB image has openssl.
+const SECRETS: &str = "openssl rand -hex 16 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
     -subj /CN=localhost -addext subjectAltName=DNS:localhost -addext basicConstraints=critical,CA:FALSE \
     -keyout - -out - 2>/dev/null";
 
@@ -49,10 +49,13 @@ pub fn check(root: &Path) -> Result<(), String> {
 }
 
 fn run(root: &Path) -> Result<(), String> {
-    let password = format!("{:x}", RandomState::new().hash_one(std::process::id()));
-    let pem = docker(&["run", "--rm", "--entrypoint", "sh", "mariadb:11.8", "-c", CERTIFICATE], &[])?;
+    let secrets = docker(&["run", "--rm", "--entrypoint", "sh", "mariadb:11.8", "-c", SECRETS], &[])?;
+    let (password, pem) = secrets.split_once('\n').ok_or("openssl made no password")?;
+    // Only the certificate, the key stays off the disk.
+    let certificate =
+        pem.find("-----BEGIN CERTIFICATE").and_then(|at| pem.get(at..)).ok_or("openssl made no certificate")?;
     let file = root.join("target").join("xtask-databases.pem");
-    std::fs::write(&file, &pem).map_err(|e| format!("{}: {e}", file.display()))?;
+    std::fs::write(&file, certificate).map_err(|e| format!("{}: {e}", file.display()))?;
 
     let mut test = crate::cargo();
     for (variable, port, image) in SERVERS {
@@ -79,19 +82,19 @@ fn run(root: &Path) -> Result<(), String> {
             &args,
             &[
                 ("POSTGRES_USER", "powercon"),
-                ("POSTGRES_PASSWORD", &password),
+                ("POSTGRES_PASSWORD", password),
                 ("MYSQL_DATABASE", "powercon"),
                 ("MYSQL_USER", "powercon"),
-                ("MYSQL_PASSWORD", &password),
+                ("MYSQL_PASSWORD", password),
                 ("MYSQL_RANDOM_ROOT_PASSWORD", "yes"),
-                ("POWERCON_PEM", &pem),
+                ("POWERCON_PEM", pem),
             ],
         )?;
         test.env(variable, port.to_string());
     }
     let st = test
         .args(["test", "-p", "powercon-store", "--quiet", "--", "--include-ignored"])
-        .env("POWERCON_TEST_PASSWORD", &password)
+        .env("POWERCON_TEST_PASSWORD", password)
         // The certificates the tests trust.
         .env("SSL_CERT_FILE", &file)
         .status()

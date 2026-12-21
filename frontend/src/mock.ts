@@ -30,6 +30,8 @@ const entries = (meters: Meter[]): Entry[] => meters.flatMap(m => {
   ]
   return points.map((p, i) => ({ ...p, used: i ? wh(p.values) - wh(points[i - 1]!.values) : null }))
 })
+/** Thousandths against the value before; null without one. */
+const delta = (now: number | null, before: number | null | undefined) => (now === null || !before ? null : Math.round((now - before) * 1000 / before))
 /** Simplified: every reading in December is an annual one, and the price valid on it counts for the whole year. */
 function years ({ meters, prices = [] }: Stored) {
   const all = entries(meters)
@@ -50,9 +52,13 @@ function years ({ meters, prices = [] }: Stored) {
       const energy = Math.round(total * ('normal' in p.energy ? p.energy.normal : p.energy.ht) / 1000)
       cost = { normal: energy, ht: 0, nt: 0, base: 12 * p.base, total: energy + 12 * p.base }
     }
+    const before_year = n < 304 || out.at(-1)?.per_365_days == null ? undefined : out.at(-1)
+    const per_day = Math.round(total / n)
+    const cost_per_day = cost && Math.round(cost.total / n)
     out.push({
-      first_year: year, year, from, to: e.date, days: n, normal: nt ? 0 : total, ht: nt ? total - nt : 0, nt, total, per_day: Math.round(total / n), per_365_days: n < 304 ? null : Math.round(total * 365 / n),
-      nt_share: nt ? Math.round(nt * 1000 / total) : null, cost, cost_per_day: cost && Math.round(cost.total / n), price_missing: !p, calculated: false, change: null, cost_change: null,
+      first_year: year, year, from, to: e.date, days: n, normal: nt ? 0 : total, ht: nt ? total - nt : 0, nt, total, per_day, per_365_days: n < 304 ? null : Math.round(total * 365 / n),
+      nt_share: nt ? Math.round(nt * 1000 / total) : null, cost, cost_per_day, price_missing: !p, calculated: prices.some(p => p.from > from && p.from < e.date),
+      change: delta(per_day, before_year?.per_day), cost_change: p && !before_year?.price_missing ? delta(cost_per_day, before_year?.cost_per_day) : null,
     })
     from = e.date
     total = 0
@@ -62,18 +68,26 @@ function years ({ meters, prices = [] }: Stored) {
 }
 function totals (circuits: Stored[]): TotalYear[] {
   const all = circuits.flatMap(c => years(c).years.map(y => ({ c, y })))
-  return [...new Set(all.map(a => a.y.year))].sort((a, b) => a - b).map((year) => {
+  const out: TotalYear[] = []
+  for (const year of [...new Set(all.map(a => a.y.year))].sort((a, b) => a - b)) {
     const members = all.filter(a => a.y.year === year)
     const sum = (f: (y: Year) => number) => members.reduce((n, a) => n + f(a.y), 0)
     const total = sum(y => y.total)
     const cost = members.some(a => a.y.cost) ? { normal: sum(y => y.cost?.normal ?? 0), ht: 0, nt: 0, base: sum(y => y.cost?.base ?? 0), total: sum(y => y.cost?.total ?? 0) } : null
     const [ht, nt] = [sum(y => y.ht), sum(y => y.nt)]
-    return {
-      first_year: year, year, total, normal: sum(y => y.normal), ht, nt, nt_share: nt ? Math.round(nt * 1000 / (ht + nt)) : null, per_day: sum(y => y.per_day),
-      cost, cost_per_day: cost && sum(y => y.cost_per_day ?? 0), price_missing: members.some(a => a.y.price_missing), calculated: false, change: null, cost_change: null, incomplete: false,
+    const per_day = sum(y => y.per_day)
+    const cost_per_day = cost && sum(y => y.cost_per_day ?? 0)
+    const price_missing = members.some(a => a.y.price_missing)
+    const before = out.at(-1)
+    const same = before?.year === year - 1 && !before.incomplete && before.circuits.map(c => c.circuit).join() === members.map(a => a.c.id).join() && members.every(a => a.y.per_365_days !== null)
+    out.push({
+      first_year: year, year, total, normal: sum(y => y.normal), ht, nt, nt_share: nt ? Math.round(nt * 1000 / (ht + nt)) : null, per_day,
+      cost, cost_per_day, price_missing, calculated: members.some(a => a.y.calculated), incomplete: members.some(a => a.y.per_365_days === null),
+      change: same ? delta(per_day, before.per_day) : null, cost_change: same && !price_missing && !before.price_missing ? delta(cost_per_day, before.cost_per_day) : null,
       circuits: members.map(({ c, y }) => ({ circuit: c.id, name: c.name, total: y.total, share: Math.round(y.total * 1000 / total), cost: y.cost?.total ?? null, price_missing: y.price_missing })),
-    }
-  })
+    })
+  }
+  return out
 }
 function check (meters: Meter[]) {
   if (meters.filter(m => !m.removed).length > 1) refuse('overlap', { a: meters[0]!.number, b: meters[1]!.number })
@@ -119,6 +133,11 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     const per_day = Math.round((e.used ?? 0) / n)
     return { since_last: { from: from.date, days: n, total: e.used, per_day }, unusually_high: per_day > 40_000 ? { per_day, usual_per_day: 6_000 } : null }
   }
+  const freeName = (typed: string) => {
+    const name = typed.trim()
+    if (circuits.some(c => c.name === name)) refuse('name_taken', { name })
+    return name
+  }
   const ofPrice = (id: number) => circuits.find(c => c.prices?.some(p => p.id === id)) ?? refuse('not_found') as never
   const setPrice = (c: Stored, price: Price) => {
     const others = (c.prices ?? []).filter(p => p.id !== price.id)
@@ -134,20 +153,32 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     'price.create': ({ circuit: id, ...p }) => { setPrice(circuit(id), { ...p, id: ++next }); return { id: next } },
     'price.change': ({ price, ...p }) => { const c = ofPrice(price); setPrice(c, { ...c.prices!.find(x => x.id === price)!, ...p }); return null },
     'price.delete': p => { const c = ofPrice(p.price); c.prices = c.prices!.filter(x => x.id !== p.price); return null },
-    'circuit.create': p => { circuits.push({ id: ++next, name: p.name.trim(), meters: [] }); return { id: next } },
-    'circuit.rename': p => { circuit(p.circuit).name = p.name.trim(); return null },
-    'circuit.delete': p => { circuits.splice(circuits.indexOf(circuit(p.circuit)), 1); return null },
-    'meter.create': p => { change(circuit(p.circuit), ms => ms.push({ id: ++next, number: p.number, ht: p.ht, installed: p.installed, start: p.start, removed: p.removed, readings: [] })); return { id: next } },
-    'meter.change': ({ meter, ...p }) => { change(ofMeter(meter), ms => Object.assign(ms.find(m => m.id === meter)!, p)); return null },
+    'circuit.create': p => { const name = freeName(p.name); circuits.push({ id: ++next, name, meters: [] }); return { id: next } },
+    'circuit.rename': p => { const c = circuit(p.circuit); if (c.name !== p.name.trim()) c.name = freeName(p.name); return null },
+    'circuit.delete': p => {
+      const c = circuit(p.circuit)
+      const prices = c.prices?.length ?? 0
+      if (!p.confirm && (c.meters.length || prices)) refuse('confirm', { name: c.name, meters: c.meters.length, readings: c.meters.flatMap(m => m.readings).length, prices })
+      circuits.splice(circuits.indexOf(c), 1)
+      return null
+    },
+    'meter.create': p => { change(circuit(p.circuit), ms => ms.push({ id: ++next, number: p.number.trim(), ht: p.ht, installed: p.installed, start: p.start, removed: p.removed, readings: [] })); return { id: next } },
+    'meter.change': ({ meter, ...p }) => { if (p.number) p.number = p.number.trim(); change(ofMeter(meter), ms => Object.assign(ms.find(m => m.id === meter)!, p)); return null },
     'meter.replace': p => {
       const old = circuit(p.circuit).meters.find(m => !m.removed)!
       const meters = change(circuit(p.circuit), ms => {
         ms.find(m => m.id === old.id)!.removed = { date: p.date, values: p.end }
-        ms.push({ id: ++next, number: p.number, ht: p.ht, installed: p.date, start: p.start, removed: null, readings: [] })
+        ms.push({ id: ++next, number: p.number.trim(), ht: p.ht, installed: p.date, start: p.start, removed: null, readings: [] })
       })
       return { id: next, unusually_high: since(meters, old.id, p.date).unusually_high }
     },
-    'meter.delete': p => { change(ofMeter(p.meter), ms => ms.splice(ms.findIndex(m => m.id === p.meter), 1)); return null },
+    'meter.delete': p => {
+      const c = ofMeter(p.meter)
+      const m = c.meters.find(m => m.id === p.meter)!
+      if (!p.confirm && m.readings.length) refuse('confirm', { name: m.number, meters: 1, readings: m.readings.length, prices: 0 })
+      change(c, ms => ms.splice(ms.findIndex(m => m.id === p.meter), 1))
+      return null
+    },
     'reading.check': p => since(change(ofMeter(p.meter), add(p, 0), true), p.meter, p.date),
     'reading.create': p => ({ id: ++next, unusually_high: since(change(ofMeter(p.meter), add(p, next)), p.meter, p.date).unusually_high }),
     'reading.change': p => {
@@ -161,6 +192,7 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     'consumption.entries': p => entries(circuit(p.circuit).meters),
     'settings.show': () => settings,
     'settings.change': p => (settings = { ...settings, ...p }),
+    'settings.reset': () => (settings = { language: null, accent: null, dark: null, server: null }),
     // A server named "offline" cannot be reached.
     'storage.check': p => (p.server.host === 'offline' ? refuse('unreachable') : null),
     'storage.change': p => { if (p.server?.host === 'offline') refuse('unreachable'); return (settings = { ...settings, server: p.server }) },

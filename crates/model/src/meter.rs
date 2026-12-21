@@ -5,8 +5,14 @@ use time::Date;
 
 use crate::Error;
 
-/// Highest accepted counter value. Keeps every sum and product of the calculations inside `i64`.
+/// Highest accepted counter value. With `MAX_METERS` it keeps every sum of a circuit inside `i64`.
 pub const MAX_WH: i64 = 1_000_000_000_000;
+
+pub const MAX_CIRCUITS: usize = 1000;
+/// Per circuit.
+pub const MAX_METERS: usize = 1000;
+/// Per circuit: one a day for more than 270 years.
+pub const MAX_READINGS: usize = 100_000;
 
 /// Counter values in watt-hours, by the register printed on the meter. They also tell the kind of the meter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,7 +91,7 @@ impl Meter {
     }
 
     fn check(&self) -> Result<(), Error> {
-        clean_name(&self.number)?;
+        clean_number(&self.number)?;
         let points = self.points();
         for (date, values) in &points {
             if !(1900..=2199).contains(&date.year()) {
@@ -119,6 +125,9 @@ impl Meter {
 
 /// Checks all meters of a circuit: run it on the state after a change, before that state is stored.
 pub fn check(meters: &[Meter]) -> Result<(), Error> {
+    if meters.len() > MAX_METERS || meters.iter().map(|m| m.readings.len()).sum::<usize>() > MAX_READINGS {
+        return Err(Error::Count);
+    }
     for m in meters {
         m.check()?;
     }
@@ -132,13 +141,18 @@ pub fn check(meters: &[Meter]) -> Result<(), Error> {
     Ok(())
 }
 
-/// The name of a circuit or number of a meter without surrounding spaces.
+/// The name of a circuit without surrounding spaces.
 pub fn clean_name(name: &str) -> Result<&str, Error> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
         return Err(Error::Name);
     }
     Ok(name)
+}
+
+/// The number of a meter without surrounding spaces.
+pub fn clean_number(number: &str) -> Result<&str, Error> {
+    clean_name(number).map_err(|_| Error::Number)
 }
 
 #[cfg(test)]
@@ -216,6 +230,14 @@ pub(crate) mod tests {
         assert_eq!(clean_name("  Haushalt "), Ok("Haushalt"));
         for bad in ["", "  ", "a\nb", &"x".repeat(101)] {
             assert_eq!(clean_name(bad), Err(Error::Name));
+            assert_eq!(clean_number(bad), Err(Error::Number));
         }
+    }
+
+    #[test]
+    fn the_amount_of_data_is_capped() {
+        let start = date!(2026 - 01 - 01);
+        assert_eq!(check(&vec![meter(1, start, one(0), &[]); MAX_METERS + 1]), Err(Error::Count));
+        assert_eq!(check(&[meter(1, start, one(0), &vec![(start, one(0)); MAX_READINGS + 1])]), Err(Error::Count));
     }
 }

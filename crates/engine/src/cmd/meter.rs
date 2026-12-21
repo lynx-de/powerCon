@@ -1,4 +1,4 @@
-use powercon_model::{HtRegister, Meter, Removal, Values, check, clean_name, unusually_high};
+use powercon_model::{HtRegister, Meter, Removal, Values, check, clean_number, unusually_high};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use time::Date;
@@ -48,7 +48,7 @@ fn create(s: &Session, p: &Value) -> Result<Value, Error> {
         ht: HtRegister,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     tx.circuit_name(p.circuit)?;
     let mut meters = tx.meters(p.circuit)?;
@@ -61,7 +61,7 @@ fn create(s: &Session, p: &Value) -> Result<Value, Error> {
 }
 
 fn new_meter(number: &str, ht: HtRegister, installed: Date, start: Values) -> Result<Meter, Error> {
-    let number = clean_name(number)?.to_string();
+    let number = clean_number(number)?.to_string();
     Ok(Meter { id: 0, number, ht, installed, start, removed: None, readings: Vec::new() })
 }
 
@@ -78,13 +78,13 @@ fn change(s: &Session, p: &Value) -> Result<Value, Error> {
         removed: Option<Option<Removal>>,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_meter(p.meter)?;
     let mut meters = tx.meters(circuit)?;
     let m = meters.iter_mut().find(|m| m.id == p.meter).ok_or(powercon_store::Error::NotFound("meter", p.meter))?;
     if let Some(number) = p.number {
-        m.number = clean_name(&number)?.to_string();
+        m.number = clean_number(&number)?.to_string();
     }
     m.installed = p.installed.unwrap_or(m.installed);
     m.start = p.start.unwrap_or(m.start);
@@ -110,7 +110,7 @@ fn replace(s: &Session, p: &Value) -> Result<Value, Error> {
         ht: HtRegister,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let name = tx.circuit_name(p.circuit)?;
     let mut meters = tx.meters(p.circuit)?;
@@ -135,7 +135,7 @@ fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
         confirm: bool,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_meter(p.meter)?;
     if let Some(m) = tx.meters(circuit)?.into_iter().find(|m| m.id == p.meter)

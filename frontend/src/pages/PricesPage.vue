@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { mdiDelete, mdiDotsVertical, mdiPencil, mdiPlus } from '@mdi/js'
 import FormDialog from '../components/FormDialog.vue'
 import PriceDialog from '../components/PriceDialog.vue'
-import { cents, date, dayBefore, euros } from '../format'
+import { cents, date, dayBefore, errorText, euros } from '../format'
 import type { Store } from '../store'
 import type { Price } from '../types'
 
@@ -42,7 +42,8 @@ function remove (p: Price) {
     <p v-if="!circuit" class="text-body text-muted">{{ t('price.noCircuit') }}</p>
     <template v-else>
       <v-select :model-value="circuit.id" :items="s.circuits" item-title="name" item-value="id" :label="t('price.circuit')" hide-details class="pick" @update:model-value="chosen = $event" />
-      <v-card class="pa-4">
+      <v-alert v-if="circuit.error" type="error">{{ errorText(circuit.error) }}</v-alert>
+      <v-card v-if="rows.length || !circuit.error" class="pa-4">
         <p v-if="!rows.length" class="text-body text-muted">{{ t('price.none') }}</p>
         <v-table v-else class="plain">
           <thead>
@@ -68,10 +69,10 @@ function remove (p: Price) {
                 <v-btn icon variant="text" size="small" density="comfortable" :aria-label="t('price.more', { date: date(p.from) })">
                   <v-icon :icon="mdiDotsVertical" />
                   <v-menu activator="parent">
-                    <v-list>
-                      <v-list-item :prepend-icon="mdiPencil" :title="t('price.change')" @click="edit(p)" />
+                    <v-list role="menu">
+                      <v-list-item role="menuitem" :prepend-icon="mdiPencil" :title="t('price.change')" @click="edit(p)" />
                       <v-divider />
-                      <v-list-item :prepend-icon="mdiDelete" :title="t('price.delete')" @click="remove(p)" />
+                      <v-list-item role="menuitem" :prepend-icon="mdiDelete" :title="t('price.delete')" @click="remove(p)" />
                     </v-list>
                   </v-menu>
                 </v-btn>
@@ -91,4 +92,6 @@ function remove (p: Price) {
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-10); }
 .pick { max-width: 320px; }
 .plain { border: 0; box-shadow: none; }
+/* A narrow window scrolls the table sideways; the row menu stays in sight. */
+.plain :is(th, td):last-child { position: sticky; right: 0; background: rgb(var(--v-theme-surface)); }
 </style>

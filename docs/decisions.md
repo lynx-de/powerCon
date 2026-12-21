@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D23)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D8, D19)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -32,7 +32,7 @@ The owner reads the meters once a year, between the beginning and the end of Dec
 
 ## D8 — "Unusually high" is more than three times the average before (2026-12-21)
 
-A new or corrected reading, and the end reading of a replaced meter, is compared per day with everything the circuit used before it, across its meters. The warning needs at least 30 days to compare with. It never refuses a value. The threshold is a guess that should catch a digit too many without warning about a cold winter.
+A new or corrected reading, and the end reading of a replaced meter, is compared per day with everything the circuit used before it, across its meters. When that is not high, the consumption from there to the next reading is compared too: a value too low shows only there. The warning needs at least 30 days to compare with. It never refuses a value. The threshold is a guess that should catch a digit too many without warning about a cold winter.
 
 ## D9 — Two readings equally close to 31 December: the earlier one counts (2026-12-21)
 
@@ -48,7 +48,7 @@ A circuit recorded from November on has a first reading year of two winter month
 
 ## D12 — Settings are a config file of the core (2026-12-21)
 
-`config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten. Accent and light/dark count only where the system names none.
+`config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten; `settings.reset` renames it aside and starts with the defaults. A change reads and replaces the file under a lock on `config.lock`, so of two powerCons neither loses the other's change. Accent and light/dark count only where the system names none.
 
 ## D13 — A single price covers HT and NT, HT/NT prices cover no normal consumption (2026-12-21)
 
@@ -64,7 +64,7 @@ With no priced day at all there is no figure, only "price missing". With some, t
 
 ## D16 — "Alle Stromkreise" groups by the whole name of a year (2026-12-21)
 
-A period "2024–2025" of one circuit is not added to the year 2025 of another. A change against the year before is shown only when both hold the same circuits and every one is complete.
+A period "2024–2025" of one circuit is not added to the year 2025 of another. A change against the year before is shown only when both hold the same circuits and every one is complete; the year before is the period that ends the year before, also when a merged period stands between them in the list.
 
 ## D17 — Deleting a circuit with price periods asks first (2026-12-21)
 
@@ -74,13 +74,13 @@ Also a circuit without meters: its price periods are typed in by hand and would 
 
 The second exception to "no C code" after D3: `ring` holds C and assembly. It is the TLS of the `rust-app` conventions, and the alternative, the TLS of the system, means OpenSSL on Linux and one more library the AppImage depends on. The certificates come from the system's store, so a CA of the own network counts once the system trusts it.
 
-## D19 — On a server every command locks the same rows (2026-12-21)
+## D19 — On a server every command that changes data locks the same rows (2026-12-21)
 
-SQLite locks the whole file with `BEGIN IMMEDIATE`. A server has no such lock, so each transaction starts with `SELECT … FROM _sqlx_migrations FOR UPDATE`; the rows are always there and every powerCon locks them first. What a command read and checked is then still true when it writes, as with SQLite. Reading commands lock too, as they do with SQLite (backlog 10). A waiting command gives up after five seconds with "another powerCon is saving".
+SQLite locks the whole file with `BEGIN IMMEDIATE`. A server has no such lock, so each transaction that writes starts with `SELECT … FROM _sqlx_migrations FOR UPDATE`; the rows are always there and every powerCon locks them first. What a command read and checked is then still true when it writes, as with SQLite. Commands that only read take no lock, on a server and with SQLite; their transaction sees one state of the data (`REPEATABLE READ` on a server). A waiting command gives up after five seconds with "another powerCon is saving".
 
 ## D20 — The password lives in the keychain, per server, user and database (2026-12-21)
 
-A changed host never gets the password of another one. `config.json` holds the rest. The command line takes params with a password on standard input (`run storage.change -`), because arguments are visible to every user of the computer. Nothing removes a password that is no longer used; a later version could.
+A changed host never gets the password of another one, and a connection that is not checked or not encrypted (D21) never gets the one of a checked connection: it has to be typed again. `config.json` holds the rest. The command line takes params with a password on standard input (`run storage.change -`), because arguments are visible to every user of the computer. A password stays in the keychain when `storage.change` leaves its server, so going back needs no typing; only when the settings cannot be saved is the password just entered taken back (owner, 2026-12-22).
 
 ## D21 — Three settings for TLS, checked by default (owner, 2026-12-21)
 
@@ -88,16 +88,24 @@ A changed host never gets the password of another one. `config.json` holds the r
 
 ## D22 — Changing the storage copies nothing (2026-12-21)
 
-As `concept.md` says. The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
+As `concept.md` says. The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables; `storage.check` finds out without creating anything, though not whether every right the tables need is there (foreign keys on MySQL). The database is for powerCon alone: one with the `_sqlx_migrations` of another program is refused. MySQL and MariaDB cannot undo half a migration; such a database is refused with its own message and has to be emptied by hand, because tables in it may belong to somebody else. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
 
 ## D23 — Only commands that need the data wait for each other (owner, 2026-12-21)
 
-One lock around the whole `Session` let a slow server hold up the settings too. Now `Session` locks the open database and `config.json` separately, so settings, `storage.check` and connecting to a new database go on while a command waits for its server. Commands on the data still run one after the other: `Store` has one connection, and every transaction takes the lock of the whole database anyway (D19), so more connections would only wait there. `storage.check` and `storage.change` run one after the other, so of two changes the later one counts. What is entered while a new database is still connecting goes to the old one.
+One lock around the whole `Session` let a slow server hold up the settings too. Now `Session` locks the open database and `config.json` separately, so settings, `storage.check` and connecting to a new database go on while a command waits for its server. Commands on the data still run one after the other: `Store` has one connection, and every transaction that writes takes the lock of the whole database anyway (D19), so more connections would mostly wait there. `storage.check` and `storage.change` run one after the other, so of two changes the later one counts. What is entered while a new database is still connecting goes to the old one, and the window says so; only readings are saved afterwards, and the storage cannot be changed while they are being saved. `storage.change` waits for the command that is using the old database; commands that waited behind it are refused, because their ids belong to the old database.
+
+## D24 — No two circuits have the same name (owner, 2026-12-22)
+
+`circuit.create` and `circuit.rename` refuse a name that another circuit has, compared exactly after trimming. The core checks it in the writing transaction and there is no UNIQUE index: a database from before may hold two circuits of one name, which must keep working, so renaming a circuit to the name it already has stays allowed.
 
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | D20: the password of a server no longer used stays; D24: circuit names are unique |
+| 2026-12-22 | minor | D23: no readings saved during a change of storage, no change while saving |
+| 2026-12-22 | minor | D20: per kind of connection; D22: rights, databases of other programs; D23: waiting commands are refused |
+| 2026-12-21 | minor | D8: also the consumption after a reading; D19: reading takes no lock |
 | 2026-12-21 | minor | D23 |
 | 2026-12-21 | minor | D18 to D22 |
 | 2026-12-21 | minor | D13 to D17 |

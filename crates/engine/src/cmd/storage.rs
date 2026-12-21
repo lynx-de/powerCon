@@ -43,7 +43,7 @@ fn check(s: &Session, p: &Value) -> Result<Value, Error> {
     Ok(Value::Null)
 }
 
-/// Nothing changes unless the new database can be opened.
+/// Nothing changes unless the new database can be opened and the settings saved.
 fn change(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -62,17 +62,28 @@ fn change(s: &Session, p: &Value) -> Result<Value, Error> {
         None => s.open_file()?,
         Some(server) => {
             let used = password(s, server, p.password.clone())?;
-            let store = Store::connect(server, used.as_deref())?;
-            if let Some(new) = &p.password {
-                s.keychain.set(server, new)?;
-            }
-            store
+            Store::connect(server, used.as_deref())?
         }
     };
-    let mut current = s.lock();
-    let _config = s.lock_config();
-    let new = Settings { server: p.server, ..Settings::load(&s.config_dir)? };
-    new.save(&s.config_dir)?;
-    *current = Some(store);
+    // Before the settings: they must not name a server whose password could not be kept.
+    let given = p.server.as_ref().zip(p.password.as_deref());
+    let mut before = None;
+    if let Some((server, password)) = given {
+        before = s.keychain.get(server)?;
+        s.keychain.set(server, Some(password))?;
+    }
+    let mut current = s.lock_to_switch();
+    let saved = Settings::update(&s.config_dir, |c| c.server = p.server.clone());
+    let new = match saved {
+        Ok(new) => new,
+        Err(e) => {
+            if let Some((server, _)) = given {
+                // `e` is the error to report.
+                let _ = s.keychain.set(server, before.as_deref());
+            }
+            return Err(e);
+        }
+    };
+    s.switch(&mut current, Some(store));
     Ok(json!(new))
 }

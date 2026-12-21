@@ -35,7 +35,8 @@
     "meters": "{n} meter | {n} meters",
     "readings": "{n} reading | {n} readings",
     "deleteText": "This also deletes {meters} and {readings}. It cannot be undone.",
-    "deletePrices": "{n} price period is deleted too. | {n} price periods are deleted too."
+    "deletePrices": "{n} price period is deleted too. | {n} price periods are deleted too.",
+    "deleteAllPrices": "The price periods are deleted too."
   },
   "kind": {
     "normal": "Normal",
@@ -136,13 +137,18 @@
     "darkOn": "Dark",
     "fromSystem": "Font, accent colour and light/dark come from the system.",
     "partly": "Everything else comes from the system.",
+    "replace": "Replace settings",
+    "replaceHint": "Replacing them brings back the defaults. The old file is kept next to the new one; a connection to a database server has to be entered again.",
     "de": "Deutsch",
     "en": "English"
   },
   "version": "Version {version}",
   "errors": {
-    "name": "A name or number needs 1 to 100 characters and no control characters.",
+    "name": "A circuit name needs 1 to 100 characters and no control characters.",
+    "number": "A meter number needs 1 to 100 characters and no control characters.",
+    "count": "Too much data: at most {circuits} circuits, and per circuit {meters} meters and {readings} readings.",
     "confirm": "Deleting {name} also deletes meters ({meters}), readings ({readings}) and price periods ({prices}).",
+    "name_taken": "There is already a circuit named “{name}”. Every circuit needs its own name.",
     "no_active_meter": "{name} has no active meter to replace.",
     "no_data_dir": "The system names no folder for app data.",
     "config": "The settings cannot be read or saved: {message}",
@@ -165,7 +171,12 @@
     "login": "The database server refuses user or password: {message}",
     "newer": "The database belongs to a newer version of powerCon. Please update powerCon.",
     "keychain": "The password cannot be read from or stored in the keychain of the system: {message}",
-    "busy": "Another powerCon is saving. Please try again in a moment."
+    "busy": "Another powerCon is saving. Please try again in a moment.",
+    "unconfirmed": "The connection to the database server was lost while saving. Please look first whether the change is there, then repeat it if needed.",
+    "denied": "The user lacks a right on the database: {message}",
+    "foreign": "Another program already uses the database. powerCon needs one of its own.",
+    "half": "Creating the tables was interrupted. Please use a new, empty database or empty this one.",
+    "switched": "The storage was changed in the meantime. Nothing was changed."
   },
   "tariff": {
     "ht": "HT",
@@ -227,7 +238,7 @@
     "databaseHint": "Must exist on the server already",
     "user": "User",
     "password": "Password",
-    "passwordHint": "Empty: the stored one. It is kept only in the keychain of the system.",
+    "passwordHint": "Empty: the one stored for exactly this connection. It is kept only in the keychain of the system.",
     "verify": "Encrypted, with a valid certificate",
     "check": "Check connection",
     "checked": "The connection works.",
@@ -235,6 +246,8 @@
     "used": "Storage changed",
     "note": "Changing it copies no data. The present data stays where it is.",
     "openSettings": "Change storage",
+    "switching": "The storage is being changed. Readings cannot be saved until then; anything else you enter still goes to the present one.",
+    "failed": "The storage was not changed.",
     "tls": "Connection",
     "unchecked": "Encrypted, certificate not checked",
     "off": "Not encrypted",

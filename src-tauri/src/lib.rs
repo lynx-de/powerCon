@@ -47,9 +47,14 @@ mod ipc {
 
 /// Opens the window; returns when it is closed.
 pub fn run_app(session: Session) -> Result<(), String> {
+    let context = tauri::generate_context!();
+    // `build.rs` creates an empty `frontend/dist`, so a build can embed nothing and would show a blank window.
+    if context.assets().get(&"index.html".into()).is_none() {
+        return Err("the frontend is not built into this program; run `cargo xtask frontend` and build again".into());
+    }
     tauri::Builder::default()
         .manage(Shared::new(session))
         .invoke_handler(tauri::generate_handler![ipc::run, ipc::appearance])
-        .run(tauri::generate_context!())
+        .run(context)
         .map_err(|e| e.to_string())
 }

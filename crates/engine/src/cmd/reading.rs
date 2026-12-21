@@ -48,14 +48,15 @@ fn with_new(tx: &mut Tx, p: &New) -> Result<Vec<Meter>, Error> {
 
 fn check(s: &Session, p: &Value) -> Result<Value, Error> {
     let p: New = params(p)?;
-    let meters = with_new(&mut s.begin(&mut s.lock())?, &p)?;
+    let mut store = s.lock()?;
+    let meters = with_new(&mut s.read(&mut store)?, &p)?;
     let high = unusually_high(&meters, p.meter, p.date)?;
     Ok(json!({ "since_last": since_last(&meters, p.meter, p.date)?, "unusually_high": high }))
 }
 
 fn create(s: &Session, p: &Value) -> Result<Value, Error> {
     let p: New = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let meters = with_new(&mut tx, &p)?;
     let high = unusually_high(&meters, p.meter, p.date)?;
@@ -73,7 +74,7 @@ fn change(s: &Session, p: &Value) -> Result<Value, Error> {
         values: Option<Values>,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let meter = tx.meter_of_reading(p.reading)?;
     let circuit = tx.circuit_of_meter(meter)?;
@@ -99,7 +100,7 @@ fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
         reading: i64,
     }
     let p: Params = params(p)?;
-    let mut store = s.lock();
+    let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     tx.meter_of_reading(p.reading)?;
     tx.delete_reading(p.reading)?;

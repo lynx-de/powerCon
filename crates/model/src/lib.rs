@@ -16,15 +16,24 @@ pub use consumption::{
     Entry, EntryKind, High, Part, ReadingYear, ReadingYears, Since, Split, TotalYear, entries, reading_years,
     since_last, total_years, unusually_high,
 };
-pub use meter::{HtRegister, MAX_WH, Meter, Reading, Removal, Values, check, clean_name};
+pub use meter::{
+    HtRegister, MAX_CIRCUITS, MAX_METERS, MAX_READINGS, MAX_WH, Meter, Reading, Removal, Values, check, clean_name,
+    clean_number,
+};
 pub use price::{Cost, Energy, MAX_BASE, MAX_PRICE, MAX_PRICES, Price, check_prices};
 use time::Date;
 
 /// Why data was refused. Dates are ISO, values are watt-hours.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    #[error("a name or number must have 1 to 100 characters and no control characters")]
+    #[error("a circuit name must have 1 to 100 characters and no control characters")]
     Name,
+    #[error("a meter number must have 1 to 100 characters and no control characters")]
+    Number,
+    #[error(
+        "too much data: at most {MAX_CIRCUITS} circuits, and per circuit {MAX_METERS} meters and {MAX_READINGS} readings"
+    )]
+    Count,
     #[error("{0} is outside the years 1900 to 2199")]
     DateRange(Date),
     #[error("{0} Wh is outside 0 to {MAX_WH} Wh")]

@@ -250,8 +250,6 @@ pub fn total_years(circuits: &[(i64, String, Vec<ReadingYear>)]) -> Vec<TotalYea
         }
     }
     let mut out: Vec<TotalYear> = Vec::new();
-    // Per day of the year before: (consumption, cost when fully priced, its circuits); none when incomplete.
-    let mut before: Option<(i64, Option<i64>, Vec<i64>)> = None;
     for ((year, first_year), members) in names {
         let mut used = Split::default();
         let (mut total, mut per_day, mut cost_per_day) = (0i64, 0i64, 0i64);
@@ -272,7 +270,17 @@ pub fn total_years(circuits: &[(i64, String, Vec<ReadingYear>)]) -> Vec<TotalYea
             incomplete |= y.per_365_days.is_none();
         }
         let ids: Vec<_> = members.iter().map(|m| m.0).collect();
-        let comparable = before.as_ref().filter(|b| !incomplete && b.2 == ids);
+        // The year before may not be the entry before: a merged period of other circuits can sit between.
+        let comparable = out.iter().rev().find(|b| {
+            b.year.checked_add(1) == Some(first_year)
+                && !incomplete
+                && !b.incomplete
+                && b.circuits.iter().map(|p| p.circuit).eq(ids.iter().copied())
+        });
+        let change_used = comparable.and_then(|b| change(per_day, 1, b.per_day, 1));
+        let cost_change = comparable
+            .filter(|b| !price_missing && !b.price_missing)
+            .and_then(|b| change(cost_per_day, 1, b.cost_per_day?, 1));
         out.push(TotalYear {
             first_year,
             year,
@@ -285,8 +293,8 @@ pub fn total_years(circuits: &[(i64, String, Vec<ReadingYear>)]) -> Vec<TotalYea
             price_missing,
             calculated,
             incomplete,
-            change: comparable.and_then(|b| change(per_day, 1, b.0, 1)),
-            cost_change: comparable.filter(|_| !price_missing).and_then(|b| change(cost_per_day, 1, b.1?, 1)),
+            change: change_used,
+            cost_change,
             circuits: members
                 .iter()
                 .map(|&(circuit, name, y)| Part {
@@ -299,7 +307,6 @@ pub fn total_years(circuits: &[(i64, String, Vec<ReadingYear>)]) -> Vec<TotalYea
                 })
                 .collect(),
         });
-        before = (!incomplete).then(|| (per_day, (!price_missing).then_some(cost_per_day), ids));
     }
     out
 }
@@ -372,13 +379,15 @@ pub struct High {
     pub usual_per_day: i64,
 }
 
-/// Whether the consumption up to `date` on `meter` is more than three times the daily average before it (D8).
+/// Whether the consumption up to the point of `meter` on `date`, else the one from there to the next, is more than
+/// three times the daily average before it (D8): a value too low shows only in what follows.
 /// Says nothing with less than 30 days to compare with.
 pub fn unusually_high(meters: &[Meter], meter: i64, date: Date) -> Result<Option<High>, Error> {
     let all = intervals(meters)?;
-    Ok(all.iter().filter(|i| i.meter == meter && i.to == date).find_map(|i| {
+    Ok(all.iter().filter(|i| i.meter == meter && (i.to == date || i.from == date)).find_map(|i| {
         let before = || all.iter().filter(|b| b.to <= i.from);
-        let before_days: i64 = before().map(Interval::days).sum();
+        // Not `Interval::days`: further readings on a day add no time.
+        let before_days: i64 = before().map(|b| (b.to - b.from).whole_days()).sum();
         let before_total: i64 = before().map(|b| b.used.total()).sum();
         let (days, total) = (i.days(), i.used.total());
         let is_high = i128::from(total) * i128::from(before_days) > 3 * i128::from(before_total) * i128::from(days);
@@ -559,6 +568,24 @@ mod tests {
     }
 
     #[test]
+    fn since_the_one_before_across_two_ht_nt_meters() {
+        let (start, change, day) = (date!(2026 - 01 - 01), date!(2026 - 01 - 11), date!(2026 - 01 - 21));
+        // Only one register moves on each.
+        let mut old = meter(1, start, two(100, 200), &[]);
+        old.removed = Some(Removal { date: change, values: two(100, 230) });
+        let mut new = meter(2, change, two(7, 3), &[(day, two(47, 3))]);
+        new.ht = HtRegister::Second;
+        let meters = [old, new];
+        let got: Vec<_> = entries(&meters).unwrap().iter().map(|e| (e.kind, e.meter, e.used)).collect();
+        use EntryKind::{End, Reading, Start};
+        assert_eq!(got, [(Start, 1, None), (End, 1, Some(30)), (Start, 2, None), (Reading, 2, Some(40))]);
+        let since = |from, total, per_day| Some(Since { from, days: 10, total, per_day });
+        assert_eq!(since_last(&meters, 1, change).unwrap(), since(start, 30, 3));
+        assert_eq!(since_last(&meters, 2, day).unwrap(), since(change, 40, 4));
+        assert_eq!(since_last(&meters, 2, change).unwrap(), None);
+    }
+
+    #[test]
     fn warns_about_high_values() {
         let day = date!(2026 - 03 - 03);
         let high = |second: Date, per_day: i64| {
@@ -572,6 +599,27 @@ mod tests {
         assert_eq!(high(date!(2026 - 02 - 01), 31), Some(High { per_day: 31, usual_per_day: 10 }));
         assert_eq!(high(date!(2026 - 01 - 31), 31), Some(High { per_day: 31, usual_per_day: 10 }));
         assert_eq!(high(date!(2026 - 01 - 30), 3000), None, "29 days are too few to compare with");
+    }
+
+    #[test]
+    fn warns_about_what_follows_a_low_value() {
+        let (day, next) = (date!(2026 - 03 - 02), date!(2026 - 03 - 12));
+        let high = |value: i64| {
+            let readings = [(date!(2026 - 01 - 31), one(300)), (day, one(value)), (next, one(700))];
+            unusually_high(&[meter(1, date!(2026 - 01 - 01), one(0), &readings)], 1, day).unwrap()
+        };
+        assert_eq!(high(600), None);
+        // 310 Wh in 60 days, then 390 Wh in 10.
+        assert_eq!(high(310), Some(High { per_day: 39, usual_per_day: 5 }));
+    }
+
+    #[test]
+    fn several_readings_on_a_day_add_no_day_to_the_average() {
+        let (start, removed) = (date!(2026 - 01 - 01), date!(2026 - 01 - 30));
+        let mut old = meter(1, start, one(0), &[(start, one(0)), (removed, one(290))]);
+        old.removed = Some(Removal { date: removed, values: one(290) });
+        let new = meter(2, removed, one(0), &[(date!(2026 - 02 - 09), one(1000))]);
+        assert_eq!(unusually_high(&[old, new], 2, date!(2026 - 02 - 09)).unwrap(), None, "29 days, not 31");
     }
     fn price(from: Date, normal: i64) -> Price {
         Price { id: 0, from, energy: Energy::Single { normal }, base: 10_000_000 }
@@ -643,5 +691,11 @@ mod tests {
             (2, "b".to_string(), years(1095, 2190, &[])[1..].to_vec()),
         ];
         assert_eq!(total_years(&alone)[1].change, None);
+        // A merged period of another circuit sorts between a year and the year before it.
+        let mut merged = years(365, 1095, &[])[1..].to_vec();
+        merged[0].first_year = 2025;
+        let got = total_years(&[(1, "a".to_string(), years(3650, 3650, &[])), (2, "b".to_string(), merged)]);
+        assert_eq!((got[1].first_year, got[1].year), (2025, 2026));
+        assert_eq!(got[2].change, Some(0));
     }
 }
