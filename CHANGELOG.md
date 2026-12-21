@@ -2,7 +2,7 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
-## Unreleased
+## 26.52.01 — 2026-12-21
 
 ### New
 - The data can live in a database on a PostgreSQL, MySQL or MariaDB server. The settings check the connection first; the password is kept in the keychain of the system, and the connection is encrypted with a checked certificate unless the settings say otherwise for a server in the own network.

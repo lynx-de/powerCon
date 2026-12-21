@@ -3,8 +3,8 @@ resolver = "3"
 members = ["crates/*", "apps/*", "src-tauri", "xtask"]
 
 [workspace.package]
-# Cargo spelling of the tag YY.WW.NN; 0 at the end: nothing released yet.
-version = "26.52.0"
+# Cargo spelling of the tag YY.WW.NN.
+version = "26.52.1"
 edition = "2024"
 rust-version = "1.95"
 publish = false

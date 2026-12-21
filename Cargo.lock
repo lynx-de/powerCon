@@ -2891,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "powercon"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "powercon-engine",
  "powercon-shell",
@@ -2899,7 +2899,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-cli"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "powercon-engine",
  "serde_json",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-engine"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "dirs",
  "keyring",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-model"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2932,7 +2932,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-shell"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "gio",
  "powercon-engine",
@@ -2944,7 +2944,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-store"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "powercon-model",
  "serde",
@@ -5487,7 +5487,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "26.52.0"
+version = "26.52.1"
 dependencies = [
  "toml",
 ]
