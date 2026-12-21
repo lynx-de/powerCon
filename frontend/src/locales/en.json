@@ -34,7 +34,8 @@
     "more": "More about the circuit",
     "meters": "{n} meter | {n} meters",
     "readings": "{n} reading | {n} readings",
-    "deleteText": "This also deletes {meters} and {readings}. It cannot be undone."
+    "deleteText": "This also deletes {meters} and {readings}. It cannot be undone.",
+    "deletePrices": "{n} price period is deleted too. | {n} price periods are deleted too."
   },
   "kind": {
     "normal": "Normal",
@@ -93,7 +94,7 @@
     "createTitle": "Add a reading to meter {number}?"
   },
   "years": {
-    "tab": "Reading years",
+    "tab": "History",
     "year": "Year",
     "period": "Period",
     "used": "Consumption",
@@ -101,7 +102,13 @@
     "per365": "for 365 days",
     "incomplete": "Incomplete year",
     "open": "Since {date}: no annual reading yet",
-    "none": "No reading year closed yet"
+    "none": "No reading year closed yet",
+    "unit": "Unit",
+    "change": "vs. previous year",
+    "changeFrom": "{change} a day vs. previous year",
+    "figures": "Reading year {year}",
+    "usedChart": "Consumption per reading year, values in the table below",
+    "costChart": "Cost per reading year, values in the table below"
   },
   "read": {
     "open": "Enter readings",
@@ -135,7 +142,7 @@
   "version": "Version {version}",
   "errors": {
     "name": "A name or number needs 1 to 100 characters and no control characters.",
-    "confirm": "Deleting {name} also deletes meters ({meters}) and readings ({readings}).",
+    "confirm": "Deleting {name} also deletes meters ({meters}), readings ({readings}) and price periods ({prices}).",
     "no_active_meter": "{name} has no active meter to replace.",
     "no_data_dir": "The system names no folder for app data.",
     "config": "The settings cannot be read or saved: {message}",
@@ -148,6 +155,57 @@
     "same_day": "Meter {number} already has a reading on {date}.",
     "below": "{register}: {value} on {date} is below {previous} on {previous_date}. Was the meter replaced? Then record the replacement.",
     "overlap": "Meters {a} and {b} overlap. A circuit has only one active meter at a time.",
-    "internal": "Unexpected error: {message}"
-  }
+    "internal": "Unexpected error: {message}",
+    "price_range": "A price is outside the allowed range.",
+    "price_day": "There is already a price period from {date}.",
+    "price_count": "A circuit has at most {max} price periods."
+  },
+  "tariff": {
+    "ht": "HT",
+    "nt": "NT",
+    "normal": "Normal",
+    "base": "Base price"
+  },
+  "cost": {
+    "title": "Cost",
+    "withBase": "Cost incl. base price",
+    "change": "Cost a day vs. previous year",
+    "missing": "Price missing",
+    "partly": "price partly missing",
+    "calculated": "Calculated: the price changed between two readings, the consumption is spread evenly over the days.",
+    "addPrice": "Some periods have no matching price. Add it under “Electricity prices”.",
+    "perDay": "Average per day",
+    "aDay": "{cost} a day",
+    "ntShare": "Low-tariff share",
+    "isCalculated": "calculated"
+  },
+  "price": {
+    "title": "Electricity prices",
+    "circuit": "Circuit",
+    "create": "New period…",
+    "createTitle": "New price period for {name}?",
+    "changeTitle": "Change price period of {name}?",
+    "change": "Edit…",
+    "delete": "Delete…",
+    "deleteTitle": "Delete price period from {date}?",
+    "deleteText": "Costs are calculated again without this period.",
+    "more": "More for the price period from {date}",
+    "from": "Valid from",
+    "until": "Valid until",
+    "open": "open",
+    "kind": "Tariff",
+    "single": "One price",
+    "htnt": "HT and NT",
+    "energy": "Energy price",
+    "ht": "HT",
+    "nt": "NT",
+    "base": "Base price per month",
+    "none": "No price period yet",
+    "noCircuit": "Create a circuit first."
+  },
+  "all": {
+    "title": "All circuits",
+    "distribution": "Distribution {year}"
+  },
+  "priceNumber": "Please enter a number, for example 32.5"
 }

@@ -1,10 +1,10 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M2 done)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M3 done)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M3
+**Next:** M4
 
 ## M0: Repo skeleton
 
@@ -39,11 +39,11 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 ## M3: Prices and evaluation
 
-- [ ] Price periods per circuit: normal or HT/NT, base price
-- [ ] Costs with a price change between two readings, spread over the days and marked as calculated; visible hint when a price is missing
-- [ ] "Verlauf": reading years in kWh and euro, split into HT, NT and normal, with the change from the previous year (not against an incomplete year, D10)
-- [ ] Figures: consumption, cost, average per day, NT share
-- [ ] "Alle Stromkreise": totals and distribution
+- [x] Price periods per circuit: normal or HT/NT, base price
+- [x] Costs with a price change between two readings, spread over the days and marked as calculated; visible hint when a price is missing
+- [x] "Verlauf": reading years in kWh and euro, split into HT, NT and normal, with the change from the previous year (not against an incomplete year, D10)
+- [x] Figures: consumption, cost, average per day, NT share
+- [x] "Alle Stromkreise": totals and distribution
 
 **Done when:** the numbers of a worked example, calculated by hand, match the window and the command line.
 
@@ -75,6 +75,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 | M3: price periods, cost per reading year, history chart, all circuits together |
 | 2026-12-21 | M2: window for circuits, meters and readings, settings, look of the system |
 | 2026-12-21 | M1: circuits, meters, readings and reading years on the command line, stored in SQLite |
 | 2026-12-21 | M0: workspace, empty window in German and English, command line, `cargo xtask ci` |
@@ -84,6 +85,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M3 done |
 | 2026-12-21 | minor | M2 done |
 | 2026-12-21 | minor | M1 done |
 | 2026-12-21 | minor | Reading years instead of months (D7) |

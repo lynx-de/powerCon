@@ -34,7 +34,8 @@
     "more": "Mehr zum Stromkreis",
     "meters": "{n} Zähler | {n} Zähler",
     "readings": "{n} Ablesung | {n} Ablesungen",
-    "deleteText": "Damit werden {meters} und {readings} gelöscht. Das lässt sich nicht rückgängig machen."
+    "deleteText": "Damit werden {meters} und {readings} gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deletePrices": "Auch {n} Preiszeitraum wird gelöscht. | Auch {n} Preiszeiträume werden gelöscht."
   },
   "kind": {
     "normal": "Normal",
@@ -93,7 +94,7 @@
     "createTitle": "Ablesung für Zähler {number} nachtragen?"
   },
   "years": {
-    "tab": "Ablesejahre",
+    "tab": "Verlauf",
     "year": "Jahr",
     "period": "Zeitraum",
     "used": "Verbrauch",
@@ -101,7 +102,13 @@
     "per365": "auf 365 Tage",
     "incomplete": "Unvollständiges Jahr",
     "open": "Seit {date}: noch keine Jahresablesung",
-    "none": "Noch kein Ablesejahr abgeschlossen"
+    "none": "Noch kein Ablesejahr abgeschlossen",
+    "unit": "Einheit",
+    "change": "zum Vorjahr",
+    "changeFrom": "{change} je Tag zum Vorjahr",
+    "figures": "Ablesejahr {year}",
+    "usedChart": "Verbrauch je Ablesejahr, Werte in der Tabelle darunter",
+    "costChart": "Kosten je Ablesejahr, Werte in der Tabelle darunter"
   },
   "read": {
     "open": "Ablesen",
@@ -135,7 +142,7 @@
   "version": "Version {version}",
   "errors": {
     "name": "Ein Name oder eine Nummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
-    "confirm": "Mit {name} werden Zähler ({meters}) und Ablesungen ({readings}) gelöscht.",
+    "confirm": "Mit {name} werden Zähler ({meters}), Ablesungen ({readings}) und Preiszeiträume ({prices}) gelöscht.",
     "no_active_meter": "{name} hat keinen aktiven Zähler, der gewechselt werden kann.",
     "no_data_dir": "Das System nennt keinen Ordner für App-Daten.",
     "config": "Die Einstellungen sind nicht lesbar oder nicht speicherbar: {message}",
@@ -148,6 +155,57 @@
     "same_day": "Für Zähler {number} gibt es am {date} schon eine Ablesung.",
     "below": "{register}: {value} am {date} ist kleiner als {previous} am {previous_date}. Zähler gewechselt? Dann den Wechsel eintragen.",
     "overlap": "Die Zähler {a} und {b} überschneiden sich. Ein Stromkreis hat immer nur einen aktiven Zähler.",
-    "internal": "Unerwarteter Fehler: {message}"
-  }
+    "internal": "Unerwarteter Fehler: {message}",
+    "price_range": "Ein Preis liegt außerhalb des erlaubten Bereichs.",
+    "price_day": "Ab dem {date} gibt es schon einen Preiszeitraum.",
+    "price_count": "Ein Stromkreis hat höchstens {max} Preiszeiträume."
+  },
+  "tariff": {
+    "ht": "HT",
+    "nt": "NT",
+    "normal": "Normal",
+    "base": "Grundpreis"
+  },
+  "cost": {
+    "title": "Kosten",
+    "withBase": "Kosten mit Grundpreis",
+    "change": "Kosten je Tag zum Vorjahr",
+    "missing": "Preis fehlt",
+    "partly": "Preis fehlt teilweise",
+    "calculated": "Berechnet: zwischen zwei Ablesungen wurde der Preis geändert, der Verbrauch ist gleichmäßig auf die Tage verteilt.",
+    "addPrice": "Für manche Zeiträume fehlt ein passender Preis. Unter „Strompreise“ lässt er sich ergänzen.",
+    "perDay": "Durchschnitt je Tag",
+    "aDay": "{cost} je Tag",
+    "ntShare": "Anteil Niedertarif",
+    "isCalculated": "berechnet"
+  },
+  "price": {
+    "title": "Strompreise",
+    "circuit": "Stromkreis",
+    "create": "Zeitraum anlegen…",
+    "createTitle": "Preiszeitraum für {name} anlegen?",
+    "changeTitle": "Preiszeitraum für {name} ändern?",
+    "change": "Bearbeiten…",
+    "delete": "Löschen…",
+    "deleteTitle": "Preiszeitraum ab {date} löschen?",
+    "deleteText": "Die Kosten werden ohne diesen Zeitraum neu berechnet.",
+    "more": "Mehr zum Preiszeitraum ab {date}",
+    "from": "Gültig ab",
+    "until": "Gültig bis",
+    "open": "offen",
+    "kind": "Tarif",
+    "single": "Ein Preis",
+    "htnt": "HT und NT",
+    "energy": "Arbeitspreis",
+    "ht": "HT",
+    "nt": "NT",
+    "base": "Grundpreis je Monat",
+    "none": "Noch kein Preiszeitraum angelegt",
+    "noCircuit": "Zuerst einen Stromkreis anlegen."
+  },
+  "all": {
+    "title": "Alle Stromkreise",
+    "distribution": "Verteilung {year}"
+  },
+  "priceNumber": "Bitte eine Zahl eingeben, zum Beispiel 32,5"
 }

@@ -27,8 +27,11 @@ pub enum Error {
     Panic(String),
     #[error("params: {0}")]
     Params(serde_json::Error),
-    #[error("deleting {name} also deletes {meters} meter(s) and {readings} reading(s); repeat with \"confirm\": true")]
-    Confirm { name: String, meters: usize, readings: usize },
+    #[error(
+        "deleting {name} also deletes {meters} meter(s) and {readings} reading(s){}; repeat with \"confirm\": true",
+        if *prices > 0 { format!(" as well as {prices} price period(s)") } else { String::new() }
+    )]
+    Confirm { name: String, meters: usize, readings: usize, prices: usize },
     #[error("{0} has no active meter to replace")]
     NoActiveMeter(String),
     #[error("the system names no folder for app data; set POWERCON_DATA_DIR and POWERCON_CONFIG_DIR")]
@@ -47,8 +50,8 @@ impl Error {
     pub fn to_json(&self) -> Value {
         use powercon_model::Error as M;
         let (code, args) = match self {
-            Error::Confirm { name, meters, readings } => {
-                ("confirm", json!({ "name": name, "meters": meters, "readings": readings }))
+            Error::Confirm { name, meters, readings, prices } => {
+                ("confirm", json!({ "name": name, "meters": meters, "readings": readings, "prices": prices }))
             }
             Error::NoActiveMeter(name) => ("no_active_meter", json!({ "name": name })),
             Error::NoDataDir => ("no_data_dir", json!({})),
@@ -70,6 +73,9 @@ impl Error {
                     }),
                 ),
                 M::Overlap(a, b) => ("overlap", json!({ "a": a, "b": b })),
+                M::PriceRange(_) => ("price_range", json!({})),
+                M::PriceCount => ("price_count", json!({ "max": powercon_model::MAX_PRICES })),
+                M::PriceDay(date) => ("price_day", json!({ "date": date })),
             },
             // Bugs of the window, not mistakes of the user.
             Error::UnknownCommand(_) | Error::Panic(_) | Error::Params(_) => ("internal", json!({})),
@@ -207,7 +213,9 @@ mod tests {
                 "years": [{
                     "first_year": 2025, "year": 2025, "from": "2024-12-31", "to": "2025-12-31", "days": 365,
                     "normal": 1_800_000, "ht": 1_200_000, "nt": 650_000, "total": 3_650_000,
-                    "per_day": 10_000, "per_365_days": 3_650_000,
+                    "per_day": 10_000, "per_365_days": 3_650_000, "nt_share": 351, "cost": null,
+                    "cost_per_day": null, "price_missing": true, "calculated": false, "change": null,
+                    "cost_change": null,
                 }],
                 "open_since": "2025-12-31",
             })
@@ -270,6 +278,46 @@ mod tests {
         assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([]));
     }
 
+    /// The worked example of `docs/concept.md`, through the commands.
+    #[test]
+    fn prices_give_cost_per_year_and_over_all_circuits() {
+        let (_dir, mut s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let meter = json!({ "circuit": 1, "number": "A", "installed": "2024-12-31", "start": { "1.8.0": 1_000_000 } });
+        s.run("meter.create", &meter).unwrap();
+        s.run("reading.create", &json!({ "meter": 1, "date": "2025-12-31", "values": { "1.8.0": 4_650_000 } }))
+            .unwrap();
+        let price = |from: &str, normal: i64| json!({ "circuit": 1, "from": from, "energy": { "normal": normal }, "base": 10_000_000 });
+        s.run("price.create", &price("2024-12-31", 300_000)).unwrap();
+        s.run("price.create", &price("2025-07-01", 400_000)).unwrap();
+        assert!(fails(&mut s, "price.create", price("2025-07-01", 1)).contains("already a price period"));
+        assert!(fails(&mut s, "price.change", json!({ "price": 2, "from": "2024-12-31" })).contains("already"));
+        let years = s.run("consumption.years", &json!({ "circuit": 1 })).unwrap();
+        assert_eq!(years["years"][0]["cost"]["total"], 1_398_000_000i64);
+        assert_eq!(years["years"][0]["calculated"], true);
+        let all = s.run("consumption.all", &Value::Null).unwrap();
+        assert_eq!(all[0]["cost"]["total"], 1_398_000_000i64);
+        assert_eq!(all[0]["circuits"][0]["share"], 1000);
+
+        s.run("price.change", &json!({ "price": 2, "energy": { "normal": 300_000 } })).unwrap();
+        let listed = s.run("price.list", &json!({ "circuit": 1 })).unwrap();
+        assert_eq!(
+            listed[1],
+            json!({ "id": 2, "from": "2025-07-01", "energy": { "normal": 300_000 }, "base": 10_000_000 })
+        );
+        s.run("price.delete", &json!({ "price": 2 })).unwrap();
+        assert!(fails(&mut s, "price.delete", json!({ "price": 2 })).contains("no price 2"));
+
+        // A circuit with nothing but prices is not deleted without asking.
+        s.run("circuit.create", &json!({ "name": "b" })).unwrap();
+        s.run(
+            "price.create",
+            &json!({ "circuit": 2, "from": "2025-01-01", "energy": { "ht": 1, "nt": 1 }, "base": 0 }),
+        )
+        .unwrap();
+        assert!(fails(&mut s, "circuit.delete", json!({ "circuit": 2 })).contains("1 price period(s)"));
+    }
+
     #[test]
     fn checking_a_reading_stores_nothing() {
         let (_dir, mut s) = session();
@@ -323,7 +371,7 @@ mod tests {
         let errors: Vec<Error> = vec![
             Error::UnknownCommand(a()),
             Error::Panic(a()),
-            Error::Confirm { name: a(), meters: 1, readings: 1 },
+            Error::Confirm { name: a(), meters: 1, readings: 1, prices: 1 },
             Error::NoActiveMeter(a()),
             Error::NoDataDir,
             Error::Config(std::io::Error::other("x")),
@@ -337,6 +385,9 @@ mod tests {
             M::SameDay(day, a()).into(),
             M::Below { register: "1.8.0", date: day, value: 1, previous_date: day, previous: 2 }.into(),
             M::Overlap(a(), a()).into(),
+            M::PriceRange(1).into(),
+            M::PriceCount.into(),
+            M::PriceDay(day).into(),
         ];
         for catalog in [
             include_str!("../../../frontend/src/locales/de.json"),
@@ -392,6 +443,9 @@ mod tests {
             "language",
             "accent",
             "dark",
+            "from",
+            "energy",
+            "base",
         ];
         for c in commands() {
             for j in &junk {
@@ -399,11 +453,12 @@ mod tests {
                 for id in [json!(1), j.clone()] {
                     for key in keys {
                         let mut p = json!({ "date": "2026-03-01", "values": { "1.8.0": 5 }, "end": { "1.8.0": 5 },
-                            "start": { "1.8.0": 5 }, "installed": "2026-01-01", "number": "x", "name": "x" });
+                            "start": { "1.8.0": 5 }, "installed": "2026-01-01", "number": "x", "name": "x",
+                            "from": "2026-01-01", "energy": { "normal": 5 }, "base": 5 });
                         // Only the fields the command knows, else every call would stop at the first unknown one.
                         let known = |k: &str| c.params.split("; ").any(|d| d.split([':', '?']).next() == Some(k));
                         p[key] = j.clone();
-                        for target in ["circuit", "meter", "reading"] {
+                        for target in ["circuit", "meter", "reading", "price"] {
                             p[target] = id.clone();
                         }
                         let p = p.as_object().unwrap().iter().filter(|(k, _)| known(k));

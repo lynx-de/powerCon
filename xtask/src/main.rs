@@ -85,6 +85,28 @@ fn cli() -> Result<(), String> {
             "\"unusually_high\": null",
         ),
         (&["run", "consumption.years", r#"{"circuit": 1}"#], true, "\"total\": 3650000"),
+        // 30 ct until 1 July 2025, then 40 ct HT and 20 ct NT, 10 € a month. The old meter used 1800 kWh in the
+        // 182 days before (30 ct), the new one 1200 HT and 650 NT after: 540 + 480 + 130 + 120 € = 1270 €.
+        (
+            &[
+                "run",
+                "price.create",
+                r#"{"circuit": 1, "from": "2024-12-31", "energy": {"normal": 300000}, "base": 10000000}"#,
+            ],
+            true,
+            "\"id\": 1",
+        ),
+        (
+            &[
+                "run",
+                "price.create",
+                r#"{"circuit": 1, "from": "2025-07-01", "energy": {"ht": 400000, "nt": 200000}, "base": 10000000}"#,
+            ],
+            true,
+            "\"id\": 2",
+        ),
+        (&["run", "consumption.years", r#"{"circuit": 1}"#], true, "\"total\": 1270000000"),
+        (&["run", "consumption.all"], true, "\"total\": 1270000000"),
         (&["run", "circuit.delete", r#"{"circuit": 1}"#], false, "2 meter(s) and 1 reading(s)"),
     ];
     for (args, ok, expect) in checks {

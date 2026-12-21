@@ -18,8 +18,8 @@ pub const RENAME: CommandSpec =
     CommandSpec { id: "circuit.rename", label: "Rename a circuit", params: "circuit: id; name: text", run: rename };
 pub const DELETE: CommandSpec = CommandSpec {
     id: "circuit.delete",
-    label: "Delete a circuit with its meters and readings",
-    params: "circuit: id; confirm?: true — needed when it has meters",
+    label: "Delete a circuit with its meters, readings and price periods",
+    params: "circuit: id; confirm?: true — needed when it has meters or price periods",
     run: delete,
 };
 
@@ -80,9 +80,10 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
     let mut tx = s.store()?.begin()?;
     let name = tx.circuit_name(p.circuit)?;
     let meters = tx.meters(p.circuit)?;
-    if !p.confirm && !meters.is_empty() {
+    let prices = tx.prices(p.circuit)?.len();
+    if !p.confirm && (!meters.is_empty() || prices > 0) {
         let readings = meters.iter().map(|m| m.readings.len()).sum();
-        return Err(Error::Confirm { name, meters: meters.len(), readings });
+        return Err(Error::Confirm { name, meters: meters.len(), readings, prices });
     }
     tx.delete_circuit(p.circuit)?;
     tx.commit()?;

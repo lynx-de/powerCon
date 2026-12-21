@@ -2,7 +2,7 @@
 
 Records electricity meter readings and shows what was used and what it cost, also when a meter is replaced. German and English, for Linux, macOS and Windows.
 
-In development: recording and the consumption per reading year work in the window and on the command line, prices and costs come next. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
+In development: recording, electricity prices, consumption and cost per reading year work in the window and on the command line, database servers come next. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
 
 ## Build
 

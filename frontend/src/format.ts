@@ -11,13 +11,32 @@ const tag = () => (isGerman() ? 'de-DE' : 'en-GB')
 export const reading = (wh: number) => (wh / 1000).toLocaleString(tag(), { minimumFractionDigits: 1, maximumFractionDigits: 3 })
 export const kwh = (wh: number, digits = 1) => `${(wh / 1000).toLocaleString(tag(), { maximumFractionDigits: digits })} kWh`
 
-/** Whole watt-hours of a typed number of kWh; null when it is not one. Never through a fraction. */
-export function parseKwh (text: string): number | null {
-  const pattern = isGerman() ? /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,3}))?$/ : /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,3}))?$/
-  const m = pattern.exec(text.trim())
+/** A typed number with up to `digits` decimals as a whole number of 10^-digits; null when it is not one. Never through a fraction. */
+export function parseFixed (text: string, digits: number): number | null {
+  const [group, point] = isGerman() ? ['\\.', ','] : [',', '\\.']
+  const m = new RegExp(`^(\\d{1,3}(?:${group}\\d{3})+|\\d+)(?:${point}(\\d{1,${digits}}))?$`).exec(text.trim())
   if (!m?.[1]) return null
-  const wh = Number(m[1].replace(/\D/g, '')) * 1000 + Number((m[2] ?? '').padEnd(3, '0'))
-  return Number.isSafeInteger(wh) ? wh : null
+  const whole = Number(m[1].replace(/\D/g, '')) * 10 ** digits + Number((m[2] ?? '').padEnd(digits, '0'))
+  return Number.isSafeInteger(whole) ? whole : null
+}
+/** Whole watt-hours of a typed number of kWh. */
+export const parseKwh = (text: string) => parseFixed(text, 3)
+/** Millionths of a euro of a typed number of cents, and of euros. */
+export const parseCents = (text: string) => parseFixed(text, 4)
+export const parseEuro = (text: string) => parseFixed(text, 6)
+
+export const euro = (micro: number) => (micro / 1e6).toLocaleString(tag(), { style: 'currency', currency: 'EUR' })
+/** A price per kWh in cents, and a base price in euros, both as they are typed. */
+export const cents = (micro: number) => (micro / 1e4).toLocaleString(tag(), { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+export const euros = (micro: number) => (micro / 1e6).toLocaleString(tag(), { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+/** Thousandths as percent. */
+export const percent = (permille: number) => (permille / 1000).toLocaleString(tag(), { style: 'percent', maximumFractionDigits: 1 })
+export const change = (permille: number) => (permille / 1000).toLocaleString(tag(), { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' })
+export const yearName = (y: { first_year: number, year: number }) => (y.first_year === y.year ? String(y.year) : `${y.first_year}–${y.year}`)
+/** The day before an ISO date: where a period ends when the next one starts. */
+export function dayBefore (day: string): string {
+  const [y = 0, m = 1, d = 1] = day.split('-').map(Number)
+  return isoDate(new Date(y, m - 1, d - 1))
 }
 
 const iso = (y: number, m: number, d: number) => [String(y).padStart(4, '0'), String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')

@@ -3,9 +3,9 @@ import { reactive } from 'vue'
 import { appearance, run, toAppError } from './api'
 import { setLanguage } from './i18n'
 import { applyLook } from './look'
-import type { AppError, Circuit, Entry, High, Meter, Settings, SystemLook, Years } from './types'
+import type { AppError, Circuit, Entry, High, Meter, Price, Settings, SystemLook, TotalYear, Years } from './types'
 
-export type Page = 'circuit' | 'read' | 'settings'
+export type Page = 'circuit' | 'read' | 'all' | 'prices' | 'settings'
 
 export const createStore = () => {
   const s = reactive({
@@ -14,6 +14,8 @@ export const createStore = () => {
     /** The chosen circuit. */
     chosen: null as number | null,
     loaded: false,
+    totals: [] as TotalYear[],
+    totalsError: null as AppError | null,
     error: null as AppError | null,
     settings: { language: null, accent: null, dark: null } as Settings,
     settingsError: null as AppError | null,
@@ -25,11 +27,12 @@ export const createStore = () => {
 
   async function circuit ({ id, name }: { id: number, name: string }): Promise<Circuit> {
     const { meters } = await run<{ meters: Meter[] }>('circuit.show', { circuit: id })
+    const prices = await run<Price[]>('price.list', { circuit: id })
     try {
       const years = await run<Years>('consumption.years', { circuit: id })
-      return { id, name, meters, years, entries: await run<Entry[]>('consumption.entries', { circuit: id }), error: null }
+      return { id, name, meters, prices, years, entries: await run<Entry[]>('consumption.entries', { circuit: id }), error: null }
     } catch (e) {
-      return { id, name, meters, years: { years: [], open_since: null }, entries: [], error: toAppError(e) }
+      return { id, name, meters, prices, years: { years: [], open_since: null }, entries: [], error: toAppError(e) }
     }
   }
 
@@ -39,8 +42,11 @@ export const createStore = () => {
     try {
       const list = await run<{ id: number, name: string }[]>('circuit.list')
       const circuits = await Promise.all(list.map(circuit))
+      const totals = await run<TotalYear[]>('consumption.all').then(years => ({ years, error: null }), e => ({ years: [], error: toAppError(e) }))
       if (own !== loads) return // a newer one is on its way
       s.circuits = circuits
+      s.totals = totals.years
+      s.totalsError = totals.error
       if (!s.circuits.some(c => c.id === s.chosen)) s.chosen = s.circuits[0]?.id ?? null
       s.error = null
     } catch (e) { if (own === loads) s.error = toAppError(e) }

@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M2)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M3)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -8,7 +8,7 @@ State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
 | Layer | Crate | Job |
 |---|---|---|
-| L0 | `powercon-model` (`crates/model`) | circuits, meters, readings, reading years |
+| L0 | `powercon-model` (`crates/model`) | circuits, meters, readings, price periods, reading years and their cost, totals of all circuits |
 | L1 | `powercon-store` (`crates/store`) | SQLite through `sqlx`, migrations in `migrations/sqlite` |
 | L2 | `powercon-engine` (`crates/engine`) | `Session`, command registry |
 | L3 | `powercon-shell` (`src-tauri`) | Tauri 2 shell, no logic |
@@ -18,7 +18,7 @@ A crate depends only on lower layers, and nothing below L3 uses Tauri or GTK. `c
 
 ## Commands
 
-Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `consumption.*`, `settings.*`.
+Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `price.*`, `consumption.*`, `settings.*`.
 
 - Values are JSON objects by register, `{"1.8.0": Wh}` or `{"1.8.1": Wh, "1.8.2": Wh}`. They set the kind of a meter; there is no separate field for it. HT and NT are assigned when consumption is calculated, so swapping them needs no change to the readings.
 - A command that changes data loads the circuit, applies the change in memory, runs `model::check` over all its meters and readings, then writes. All of it is one transaction.
@@ -30,7 +30,8 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 - One SQLite file, `powercon.db`, in `POWERCON_DATA_DIR` or else in `powercon` below the system's folder for app data. The first command that needs it opens or creates it.
 - Every access is a transaction that takes the write lock at once, so the window and the command line can share the file; one waits up to five seconds for the other.
-- Tables: `circuit`, `meter` (with start and end readings), `reading` (one per meter and day). Deleting cascades.
+- Tables: `circuit`, `meter` (with start and end readings), `reading` (one per meter and day), `price` (one period per circuit and day). Deleting cascades.
+- Money is whole millionths of a euro. `model` spreads consumption over the days of a price change and rounds once per price segment.
 
 - Settings are in `config.json` in `POWERCON_CONFIG_DIR` or else in `powercon` below the system's folder for settings (D12).
 
@@ -50,6 +51,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M3: prices, cost, totals |
 | 2026-12-21 | minor | M2: window, settings, look of the system |
 | 2026-12-21 | minor | M1: model, storage, commands |
 | 2026-12-21 | new | Skeleton of M0 |

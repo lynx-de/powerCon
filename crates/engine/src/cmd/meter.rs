@@ -138,7 +138,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
         && !p.confirm
         && !m.readings.is_empty()
     {
-        return Err(Error::Confirm { name: m.number, meters: 1, readings: m.readings.len() });
+        return Err(Error::Confirm { name: m.number, meters: 1, readings: m.readings.len(), prices: 0 });
     }
     tx.delete_meter(p.meter)?;
     tx.commit()?;

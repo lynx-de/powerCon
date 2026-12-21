@@ -22,6 +22,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
 | 11 | **Small findings from the reviews of M2** | Backend, Frontend | ☐ Open |
 | 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ☐ Open |
+| 13 | **Small findings from the reviews and browser check of M3** | Frontend | ☐ Open |
 
 ---
 
@@ -167,3 +168,19 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **How it was found.** Code review of M2, by reading.
 
 **Blocked on:** M4
+
+<a id="13"></a>
+## 13. Small findings from the reviews and browser check of M3 — ☐ Open
+
+**What happens.**
+
+- At 800 px width the price and year tables scroll sideways; the action menu of a price period is off screen until then.
+- Row menus expose their entries as list items, not menu items, and the browser reports form fields without a label.
+- `price.list` sits outside the per-circuit `try` of `frontend/src/store.ts`: one unreadable price row fails the whole window load.
+- `consumption.all` fails without naming the circuit whose data does not pass the check.
+- "Alle Stromkreise" compares a year with the entry before it; with merged periods such as "2024–2025" a change can be missing.
+- `frontend/src/mock.ts` never gives `change` or `calculated`, so no UI test covers them.
+
+**How it was found.** Code and security review and browser check of M3.
+
+**Blocked on:** nothing

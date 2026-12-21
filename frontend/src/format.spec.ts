@@ -1,8 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { date, errorText, kwh, parseDate, parseKwh, reading, toValues } from './format'
+import { date, dayBefore, errorText, kwh, parseCents, parseDate, parseEuro, parseKwh, reading, toValues } from './format'
 import { setLanguage } from './i18n'
 
 afterEach(() => setLanguage('en'))
+
+describe('prices', () => {
+  it('reads cents and euros as millionths of a euro', () => {
+    setLanguage('de')
+    expect([parseCents('32,5'), parseCents('0,0001'), parseEuro('1.000,25')]).toEqual([325_000, 1, 1_000_250_000])
+    for (const bad of ['32.5', '1,23456', '-1', '']) expect(parseCents(bad), bad).toBeNull()
+  })
+
+  it('ends a period the day before the next one', () => {
+    expect([dayBefore('2026-01-01'), dayBefore('2024-03-01')]).toEqual(['2025-12-31', '2024-02-29'])
+  })
+})
 
 describe('kWh', () => {
   it('reads German and English numbers to the watt-hour', () => {

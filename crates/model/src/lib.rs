@@ -10,11 +10,14 @@
 
 mod consumption;
 mod meter;
+mod price;
 
 pub use consumption::{
-    Entry, EntryKind, High, ReadingYear, ReadingYears, Since, Split, entries, reading_years, since_last, unusually_high,
+    Entry, EntryKind, High, Part, ReadingYear, ReadingYears, Since, Split, TotalYear, entries, reading_years,
+    since_last, total_years, unusually_high,
 };
 pub use meter::{HtRegister, MAX_WH, Meter, Reading, Removal, Values, check, clean_name};
+pub use price::{Cost, Energy, MAX_BASE, MAX_PRICE, MAX_PRICES, Price, check_prices};
 use time::Date;
 
 /// Why data was refused. Dates are ISO, values are watt-hours.
@@ -38,4 +41,12 @@ pub enum Error {
     Below { register: &'static str, date: Date, value: i64, previous_date: Date, previous: i64 },
     #[error("meters {0} and {1} overlap; a circuit has one active meter at a time, a new one replaces the old one")]
     Overlap(String, String),
+    #[error(
+        "{0} is outside the allowed prices; an energy price is 0 to {MAX_PRICE}, a base price 0 to {MAX_BASE} millionths of a euro"
+    )]
+    PriceRange(i64),
+    #[error("a circuit has at most {MAX_PRICES} price periods")]
+    PriceCount,
+    #[error("there is already a price period from {0}")]
+    PriceDay(Date),
 }

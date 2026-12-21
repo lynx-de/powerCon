@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use time::{Date, Month};
 
-use crate::{Error, HtRegister, Meter, Values, check};
+use crate::price::Bill;
+use crate::{Cost, Error, HtRegister, Meter, Price, Values, check, check_prices};
 
 /// Watt-hours by tariff.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
@@ -19,6 +20,11 @@ impl Split {
     fn total(self) -> i64 {
         self.normal + self.ht + self.nt
     }
+}
+
+fn nt_share(used: Split) -> Option<i64> {
+    let both = used.ht.saturating_add(used.nt);
+    (both > 0).then(|| rounded(i128::from(used.nt) * 1000, both))
 }
 
 /// From one annual reading to the next; all values are measured watt-hours.
@@ -38,6 +44,19 @@ pub struct ReadingYear {
     pub per_day: i64,
     /// None for an incomplete year (D10); such a year is no base for a comparison either.
     pub per_365_days: Option<i64>,
+    /// NT in thousandths of HT and NT together; none without HT/NT consumption.
+    pub nt_share: Option<i64>,
+    /// None when no day has a price.
+    pub cost: Option<Cost>,
+    pub cost_per_day: Option<i64>,
+    /// Some days or consumption have no price; `cost` covers the rest.
+    pub price_missing: bool,
+    /// Consumption was spread over a change of price.
+    pub calculated: bool,
+    /// Consumption per day against the year before, in thousandths; only between two complete years.
+    pub change: Option<i64>,
+    /// The same for the cost per day; only when both years are fully priced.
+    pub cost_change: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -111,8 +130,14 @@ fn annual_readings(meters: &[Meter]) -> BTreeMap<i32, Date> {
     best.into_iter().map(|(year, (_, date))| (year, date)).collect()
 }
 
+/// How far `now / now_days` lies from `before / before_days`, in thousandths; none when there was nothing before.
+fn change(now: i64, now_days: i64, before: i64, before_days: i64) -> Option<i64> {
+    let base = before.saturating_mul(now_days);
+    (base > 0).then(|| rounded(i128::from(now) * i128::from(before_days) * 1000, base) - 1000)
+}
+
 /// `a / b` rounded to the nearest whole number, for `a >= 0` and `b > 0`.
-fn rounded(a: i128, b: i64) -> i64 {
+pub(crate) fn rounded(a: i128, b: i64) -> i64 {
     let b = i128::from(b);
     i64::try_from((2 * a + b) / (2 * b)).unwrap_or(i64::MAX)
 }
@@ -120,13 +145,14 @@ fn rounded(a: i128, b: i64) -> i64 {
 /// The shortest time between two annual readings, 31 January to 1 December. A shorter year is incomplete (D10).
 const FULL_YEAR_DAYS: i64 = 304;
 
-/// Consumption of a circuit per reading year, oldest first.
-pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
+/// Consumption and cost of a circuit per reading year, oldest first.
+pub fn reading_years(meters: &[Meter], prices: &[Price]) -> Result<ReadingYears, Error> {
+    check_prices(prices)?;
     let intervals = intervals(meters)?;
     let Some(start) = meters.iter().map(|m| m.installed).min() else {
         return Ok(ReadingYears { years: Vec::new(), open_since: None });
     };
-    let mut years = Vec::new();
+    let mut years: Vec<ReadingYear> = Vec::new();
     let mut from = start;
     let mut first_year = start.year();
     for (year, to) in annual_readings(meters) {
@@ -134,15 +160,26 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
         if to > start {
             let mut used = Split::default();
             let mut days = 0;
+            let mut bill = Bill::default();
+            bill.base(prices, from, to);
             // A meter has a reading on each annual date, so no interval reaches across one.
             for i in intervals.iter().filter(|i| i.to <= to && (i.to > from || from == start)) {
                 used.normal += i.used.normal;
                 used.ht += i.used.ht;
                 used.nt += i.used.nt;
                 days += (i.to - i.from).whole_days();
+                bill.energy(prices, i.from, i.to, i.used);
             }
             let total = used.total();
             let is_complete = days >= FULL_YEAR_DAYS && days == (to - from).whole_days();
+            let cost = bill.cost();
+            let length = (to - from).whole_days();
+            let cost_per_day = cost.map(|c| rounded(c.total.into(), length));
+            let before = years.last().filter(|p| p.per_365_days.is_some() && is_complete);
+            let change_used = before.and_then(|p| change(total, days, p.total, p.days));
+            let cost_change = before
+                .filter(|p| !p.price_missing && !bill.missing)
+                .and_then(|p| change(cost?.total, length, p.cost?.total, (p.to - p.from).whole_days()));
             years.push(ReadingYear {
                 first_year,
                 year,
@@ -154,6 +191,13 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
                 // No day at all: the old meter was removed on one annual date, the new one installed on the next.
                 per_day: rounded(total.into(), days.max(1)),
                 per_365_days: is_complete.then(|| rounded(i128::from(total) * 365, days)),
+                nt_share: nt_share(used),
+                cost,
+                cost_per_day,
+                price_missing: bill.missing,
+                calculated: bill.calculated,
+                change: change_used,
+                cost_change,
             });
             from = to;
         }
@@ -161,6 +205,103 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
     }
     let is_open = meters.iter().any(|m| m.removed.is_none_or(|r| r.date > from));
     Ok(ReadingYears { years, open_since: is_open.then_some(from) })
+}
+
+/// One circuit's part of a year of all circuits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Part {
+    pub circuit: i64,
+    pub name: String,
+    pub total: i64,
+    /// In thousandths of the year's total.
+    pub share: Option<i64>,
+    pub cost: Option<i64>,
+    pub price_missing: bool,
+}
+
+/// The reading years of the same name of all circuits, added up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TotalYear {
+    pub first_year: i32,
+    pub year: i32,
+    #[serde(flatten)]
+    pub used: Split,
+    pub total: i64,
+    pub per_day: i64,
+    pub nt_share: Option<i64>,
+    pub cost: Option<Cost>,
+    pub cost_per_day: Option<i64>,
+    pub price_missing: bool,
+    pub calculated: bool,
+    /// One of the circuits has an incomplete year.
+    pub incomplete: bool,
+    /// Against the year before, only when both hold the same circuits, all complete (D16).
+    pub change: Option<i64>,
+    pub cost_change: Option<i64>,
+    pub circuits: Vec<Part>,
+}
+
+/// Adds up the reading years of all circuits, given as (id, name, years), oldest first.
+pub fn total_years(circuits: &[(i64, String, Vec<ReadingYear>)]) -> Vec<TotalYear> {
+    let mut names: BTreeMap<(i32, i32), Vec<(i64, &str, &ReadingYear)>> = BTreeMap::new();
+    for (id, name, years) in circuits {
+        for y in years {
+            names.entry((y.year, y.first_year)).or_default().push((*id, name, y));
+        }
+    }
+    let mut out: Vec<TotalYear> = Vec::new();
+    // Per day of the year before: (consumption, cost when fully priced, its circuits); none when incomplete.
+    let mut before: Option<(i64, Option<i64>, Vec<i64>)> = None;
+    for ((year, first_year), members) in names {
+        let mut used = Split::default();
+        let (mut total, mut per_day, mut cost_per_day) = (0i64, 0i64, 0i64);
+        let mut cost: Option<Cost> = None;
+        let (mut price_missing, mut calculated, mut incomplete) = (false, false, false);
+        for (_, _, y) in &members {
+            used.normal = used.normal.saturating_add(y.used.normal);
+            used.ht = used.ht.saturating_add(y.used.ht);
+            used.nt = used.nt.saturating_add(y.used.nt);
+            total = total.saturating_add(y.total);
+            per_day = per_day.saturating_add(y.per_day);
+            cost_per_day = cost_per_day.saturating_add(y.cost_per_day.unwrap_or(0));
+            if let Some(c) = y.cost {
+                cost.get_or_insert_default().add(c);
+            }
+            price_missing |= y.price_missing;
+            calculated |= y.calculated;
+            incomplete |= y.per_365_days.is_none();
+        }
+        let ids: Vec<_> = members.iter().map(|m| m.0).collect();
+        let comparable = before.as_ref().filter(|b| !incomplete && b.2 == ids);
+        out.push(TotalYear {
+            first_year,
+            year,
+            used,
+            total,
+            per_day,
+            nt_share: nt_share(used),
+            cost,
+            cost_per_day: cost.map(|_| cost_per_day),
+            price_missing,
+            calculated,
+            incomplete,
+            change: comparable.and_then(|b| change(per_day, 1, b.0, 1)),
+            cost_change: comparable.filter(|_| !price_missing).and_then(|b| change(cost_per_day, 1, b.1?, 1)),
+            circuits: members
+                .iter()
+                .map(|&(circuit, name, y)| Part {
+                    circuit,
+                    name: name.to_string(),
+                    total: y.total,
+                    share: (total > 0).then(|| rounded(i128::from(y.total) * 1000, total)),
+                    cost: y.cost.map(|c| c.total),
+                    price_missing: y.price_missing,
+                })
+                .collect(),
+        });
+        before = (!incomplete).then(|| (per_day, (!price_missing).then_some(cost_per_day), ids));
+    }
+    out
 }
 
 /// Consumption up to one reading, since the one before it on the same meter.
@@ -253,12 +394,12 @@ mod tests {
     use time::macros::date;
 
     use super::*;
-    use crate::Removal;
     use crate::meter::tests::{meter, one, two};
+    use crate::{Energy, Removal};
 
     /// (first year, year, days, total) of each reading year.
     fn brief(meters: &[Meter]) -> Vec<(i32, i32, i64, i64)> {
-        reading_years(meters).unwrap().years.iter().map(|y| (y.first_year, y.year, y.days, y.total)).collect()
+        reading_years(meters, &[]).unwrap().years.iter().map(|y| (y.first_year, y.year, y.days, y.total)).collect()
     }
 
     #[test]
@@ -266,7 +407,7 @@ mod tests {
         let mut old = meter(1, date!(2024 - 12 - 31), one(1000), &[]);
         old.removed = Some(Removal { date: date!(2025 - 07 - 01), values: one(2800) });
         let mut new = meter(2, date!(2025 - 07 - 01), two(5, 7), &[(date!(2025 - 12 - 31), two(1205, 657))]);
-        let got = reading_years(&[new.clone(), old.clone()]).unwrap();
+        let got = reading_years(&[new.clone(), old.clone()], &[]).unwrap();
         let year = ReadingYear {
             first_year: 2025,
             year: 2025,
@@ -277,10 +418,17 @@ mod tests {
             total: 3650,
             per_day: 10,
             per_365_days: Some(3650),
+            nt_share: Some(351),
+            cost: None,
+            cost_per_day: None,
+            price_missing: true,
+            calculated: false,
+            change: None,
+            cost_change: None,
         };
         assert_eq!(got, ReadingYears { years: vec![year], open_since: Some(date!(2025 - 12 - 31)) });
         new.ht = HtRegister::Second;
-        let got = reading_years(&[old, new]).unwrap();
+        let got = reading_years(&[old, new], &[]).unwrap();
         assert_eq!(got.years[0].used, Split { normal: 1800, ht: 650, nt: 1200 });
     }
 
@@ -309,7 +457,7 @@ mod tests {
             ],
         );
         assert_eq!(brief(std::slice::from_ref(&m)), [(2024, 2024, 247, 20), (2025, 2025, 361, 70)]);
-        assert_eq!(reading_years(&[m]).unwrap().open_since, Some(date!(2025 - 12 - 30)));
+        assert_eq!(reading_years(&[m], &[]).unwrap().open_since, Some(date!(2025 - 12 - 30)));
     }
 
     #[test]
@@ -320,7 +468,7 @@ mod tests {
             one(0),
             &[(date!(2023 - 12 - 31), one(500)), (date!(2025 - 12 - 31), one(1231))],
         );
-        let got = reading_years(&[m]).unwrap().years;
+        let got = reading_years(&[m], &[]).unwrap().years;
         // 731 days with the leap day of 2024.
         let last = &got[1];
         assert_eq!(
@@ -334,7 +482,7 @@ mod tests {
     fn an_incomplete_year_is_not_converted_to_365_days() {
         // (days, per day, per 365 days) of each reading year.
         let figures = |meters: &[Meter]| -> Vec<_> {
-            reading_years(meters).unwrap().years.iter().map(|y| (y.days, y.per_day, y.per_365_days)).collect()
+            reading_years(meters, &[]).unwrap().years.iter().map(|y| (y.days, y.per_day, y.per_365_days)).collect()
         };
         // Data from November on, then a full year.
         let m = meter(
@@ -361,13 +509,13 @@ mod tests {
 
     #[test]
     fn without_an_annual_reading_nothing_is_closed() {
-        assert_eq!(reading_years(&[]).unwrap(), ReadingYears { years: vec![], open_since: None });
+        assert_eq!(reading_years(&[], &[]).unwrap(), ReadingYears { years: vec![], open_since: None });
         let start = date!(2025 - 12 - 05);
         let mut m = meter(1, start, one(0), &[(date!(2026 - 06 - 01), one(9))]);
         let open = ReadingYears { years: vec![], open_since: Some(start) };
-        assert_eq!(reading_years(&[m.clone()]).unwrap(), open);
+        assert_eq!(reading_years(&[m.clone()], &[]).unwrap(), open);
         m.removed = Some(Removal { date: date!(2026 - 12 - 31), values: one(10) });
-        let got = reading_years(&[m]).unwrap();
+        let got = reading_years(&[m], &[]).unwrap();
         assert_eq!((got.years[0].year, got.years[0].total, got.open_since), (2026, 10, None));
     }
 
@@ -424,5 +572,76 @@ mod tests {
         assert_eq!(high(date!(2026 - 02 - 01), 31), Some(High { per_day: 31, usual_per_day: 10 }));
         assert_eq!(high(date!(2026 - 01 - 31), 31), Some(High { per_day: 31, usual_per_day: 10 }));
         assert_eq!(high(date!(2026 - 01 - 30), 3000), None, "29 days are too few to compare with");
+    }
+    fn price(from: Date, normal: i64) -> Price {
+        Price { id: 0, from, energy: Energy::Single { normal }, base: 10_000_000 }
+    }
+
+    /// The worked example of `docs/concept.md`: 3650 kWh over 365 days, 10 kWh a day. 30 ct for the 182 days
+    /// before 1 July 2025, 40 ct for the 183 days from then on, 10 € base price a month.
+    /// 1820 kWh × 0.30 € + 1830 kWh × 0.40 € = 1278 €, plus 12 × 10 € = 1398 €.
+    #[test]
+    fn the_worked_example() {
+        let prices = [price(date!(2025 - 07 - 01), 400_000), price(date!(2024 - 12 - 31), 300_000)];
+        let end = (date!(2025 - 12 - 31), one(4_650_000));
+        let m = meter(1, date!(2024 - 12 - 31), one(1_000_000), &[end]);
+        let got = reading_years(std::slice::from_ref(&m), &prices).unwrap().years.remove(0);
+        let cost = Cost { normal: 1_278_000_000, base: 120_000_000, total: 1_398_000_000, ..Cost::default() };
+        assert_eq!((got.cost, got.calculated, got.price_missing), (Some(cost), true, false));
+        assert_eq!(got.cost_per_day, Some(3_830_137));
+        // Read on the day of the change: the same money, no longer calculated.
+        let read = meter(1, date!(2024 - 12 - 31), one(1_000_000), &[(date!(2025 - 07 - 01), one(2_820_000)), end]);
+        let got = reading_years(&[read], &prices).unwrap().years.remove(0);
+        assert_eq!((got.cost, got.calculated), (Some(cost), false));
+        // Without the first period: 1830 kWh × 0.40 € and the base price from 1 July to 30 December.
+        let got = reading_years(&[m], &prices[..1]).unwrap().years.remove(0);
+        assert_eq!((got.cost.unwrap().total, got.price_missing), (791_677_419, true));
+    }
+
+    #[test]
+    fn years_compare_only_between_complete_ones() {
+        let m = meter(
+            1,
+            date!(2024 - 11 - 01),
+            one(0),
+            &[
+                (date!(2024 - 12 - 31), one(600)),
+                (date!(2025 - 12 - 31), one(4250)),
+                (date!(2026 - 12 - 31), one(8265)),
+            ],
+        );
+        let prices = [price(date!(2024 - 01 - 01), 300_000)];
+        let years = reading_years(&[m], &prices).unwrap().years;
+        let got: Vec<_> = years.iter().map(|y| (y.change, y.cost_change.is_some())).collect();
+        // 11 Wh a day after 10: ten percent more.
+        assert_eq!(got, [(None, false), (None, false), (Some(100), true)]);
+    }
+
+    #[test]
+    fn all_circuits_add_up_by_name() {
+        let prices = [price(date!(2024 - 01 - 01), 300_000)];
+        let years = |a: i64, b: i64, prices: &[Price]| {
+            let m = meter(
+                1,
+                date!(2024 - 12 - 31),
+                one(0),
+                &[(date!(2025 - 12 - 31), one(a)), (date!(2026 - 12 - 31), one(a + b))],
+            );
+            reading_years(&[m], prices).unwrap().years
+        };
+        let circuits = [(1, "a".to_string(), years(3650, 3650, &prices)), (2, "b".to_string(), years(1095, 2190, &[]))];
+        let got = total_years(&circuits);
+        assert_eq!(got.len(), 2);
+        assert_eq!((got[0].total, got[0].price_missing, got[0].change), (4745, true, None));
+        assert_eq!(got[0].cost.map(|c| c.base), Some(120_000_000), "of the priced circuit");
+        // 16 Wh a day after 13.
+        assert_eq!((got[1].total, got[1].change, got[1].cost_change), (5840, Some(231), None));
+        assert_eq!(got[1].circuits.iter().map(|p| p.share).collect::<Vec<_>>(), [Some(625), Some(375)]);
+        // Another set of circuits is no base for a comparison.
+        let alone = [
+            (1, "a".to_string(), years(3650, 3650, &prices)),
+            (2, "b".to_string(), years(1095, 2190, &[])[1..].to_vec()),
+        ];
+        assert_eq!(total_years(&alone)[1].change, None);
     }
 }

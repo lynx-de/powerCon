@@ -12,7 +12,7 @@ use std::future::Future;
 use std::path::Path;
 use std::time::Duration;
 
-use powercon_model::{HtRegister, Meter, Reading, Removal, Values};
+use powercon_model::{Energy, HtRegister, Meter, Price, Reading, Removal, Values};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteRow};
 use sqlx::{ConnectOptions, Connection, Row, Sqlite, SqliteConnection, Transaction};
 use time::Date;
@@ -83,6 +83,14 @@ fn values(first: i64, second: Option<i64>) -> Values {
     }
 }
 
+/// The two price columns.
+fn price_columns(energy: Energy) -> (i64, Option<i64>) {
+    match energy {
+        Energy::Single { normal } => (normal, None),
+        Energy::HtNt { ht, nt } => (ht, Some(nt)),
+    }
+}
+
 fn meter(row: &SqliteRow) -> Result<Meter, sqlx::Error> {
     let removed = match row.try_get::<Option<Date>, _>("removed")? {
         Some(date) => Some(Removal { date, values: values(row.try_get("end_1")?, row.try_get("end_2")?) }),
@@ -146,6 +154,48 @@ impl Tx<'_> {
         Ok(out)
     }
 
+    pub fn circuit_of_price(&mut self, id: i64) -> Result<i64, Error> {
+        let q = sqlx::query_scalar("SELECT circuit_id FROM price WHERE id = ?").bind(id);
+        Self::wait(self.rt, q.fetch_optional(&mut *self.tx))?.ok_or(Error::NotFound("price", id))
+    }
+
+    /// The price periods of a circuit, by date.
+    pub fn prices(&mut self, circuit: i64) -> Result<Vec<Price>, Error> {
+        let q = sqlx::query_as("SELECT id, day, price_1, price_2, base FROM price WHERE circuit_id = ? ORDER BY day")
+            .bind(circuit);
+        let rows: Vec<(i64, Date, i64, Option<i64>, i64)> = Self::wait(self.rt, q.fetch_all(&mut *self.tx))?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, from, a, b, base)| {
+                let energy = match b {
+                    None => Energy::Single { normal: a },
+                    Some(nt) => Energy::HtNt { ht: a, nt },
+                };
+                Price { id, from, energy, base }
+            })
+            .collect())
+    }
+
+    /// Stores a new price period; `p.id` is ignored.
+    pub fn insert_price(&mut self, circuit: i64, p: &Price) -> Result<i64, Error> {
+        let (a, b) = price_columns(p.energy);
+        let q = sqlx::query("INSERT INTO price (circuit_id, day, price_1, price_2, base) VALUES (?, ?, ?, ?, ?)");
+        let q = q.bind(circuit).bind(p.from).bind(a).bind(b).bind(p.base);
+        Ok(Self::wait(self.rt, q.execute(&mut *self.tx))?.last_insert_rowid())
+    }
+
+    pub fn update_price(&mut self, p: &Price) -> Result<(), Error> {
+        let (a, b) = price_columns(p.energy);
+        let q = sqlx::query("UPDATE price SET day = ?, price_1 = ?, price_2 = ?, base = ? WHERE id = ?");
+        let q = q.bind(p.from).bind(a).bind(b).bind(p.base).bind(p.id);
+        Self::wait(self.rt, q.execute(&mut *self.tx)).map(|_| ())
+    }
+
+    pub fn delete_price(&mut self, id: i64) -> Result<(), Error> {
+        let q = sqlx::query("DELETE FROM price WHERE id = ?").bind(id);
+        Self::wait(self.rt, q.execute(&mut *self.tx)).map(|_| ())
+    }
+
     pub fn insert_circuit(&mut self, name: &str) -> Result<i64, Error> {
         let q = sqlx::query("INSERT INTO circuit (name) VALUES (?)").bind(name);
         Ok(Self::wait(self.rt, q.execute(&mut *self.tx))?.last_insert_rowid())
@@ -156,7 +206,7 @@ impl Tx<'_> {
         Self::wait(self.rt, q.execute(&mut *self.tx)).map(|_| ())
     }
 
-    /// Deletes a circuit with its meters and readings.
+    /// Deletes a circuit with its meters, readings and price periods.
     pub fn delete_circuit(&mut self, id: i64) -> Result<(), Error> {
         let q = sqlx::query("DELETE FROM circuit WHERE id = ?").bind(id);
         Self::wait(self.rt, q.execute(&mut *self.tx)).map(|_| ())
@@ -271,7 +321,15 @@ mod tests {
         m.readings = vec![Reading { id, date: date!(2026 - 02 - 02), values: normal }];
         tx.update_reading(&m.readings[0]).unwrap();
         assert_eq!(tx.meters(circuit).unwrap(), [m.clone()]);
+        let energy = Energy::HtNt { ht: 300_000, nt: 200_000 };
+        let mut p = Price { id: 0, from: date, energy, base: 9 };
+        p.id = tx.insert_price(circuit, &p).unwrap();
+        assert_eq!(tx.prices(circuit).unwrap(), [p.clone()]);
+        p = Price { energy: Energy::Single { normal: 1 }, base: 0, ..p };
+        tx.update_price(&p).unwrap();
+        assert_eq!(tx.prices(circuit).unwrap(), [p.clone()]);
         tx.delete_circuit(circuit).unwrap();
+        assert!(matches!(tx.circuit_of_price(p.id), Err(Error::NotFound("price", _))));
         assert!(matches!(tx.circuit_of_meter(m.id), Err(Error::NotFound("meter", _))));
         assert!(matches!(tx.meter_of_reading(id), Err(Error::NotFound("reading", _))));
     }

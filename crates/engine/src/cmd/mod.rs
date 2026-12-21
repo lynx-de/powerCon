@@ -2,6 +2,7 @@ mod app;
 mod circuit;
 mod consumption;
 mod meter;
+mod price;
 mod reading;
 mod settings;
 
@@ -29,7 +30,12 @@ pub fn commands() -> &'static [CommandSpec] {
         reading::CREATE,
         reading::CHANGE,
         reading::DELETE,
+        price::LIST,
+        price::CREATE,
+        price::CHANGE,
+        price::DELETE,
         consumption::YEARS,
+        consumption::ALL,
         consumption::ENTRIES,
         settings::SHOW,
         settings::CHANGE,

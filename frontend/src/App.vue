@@ -2,10 +2,12 @@
 // The frame of draft B: the circuits on the left, the chosen one on the right.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { mdiCog, mdiLightningBolt, mdiPlus } from '@mdi/js'
+import { mdiChartPie, mdiCog, mdiCurrencyEur, mdiLightningBolt, mdiPlus } from '@mdi/js'
 import CircuitDialog from './components/CircuitDialog.vue'
-import { errorText, kwh } from './format'
+import { errorText, euro, kwh } from './format'
+import AllPage from './pages/AllPage.vue'
 import CircuitPage from './pages/CircuitPage.vue'
+import PricesPage from './pages/PricesPage.vue'
 import ReadPage from './pages/ReadPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
 import RuList from './plugins/RuList.vue'
@@ -22,7 +24,8 @@ function create () { dialog.value++; isCreating.value = true }
 
 function lastYear (c: Circuit) {
   const y = c.years.years.at(-1)
-  return y ? `${y.year}: ${kwh(y.total, 0)}` : t('nav.noYear')
+  if (!y) return t('nav.noYear')
+  return `${y.year}: ${kwh(y.total, 0)}, ${y.cost && !y.price_missing ? euro(y.cost.total) : t(y.cost ? 'cost.partly' : 'cost.missing')}`
 }
 
 onMounted(() => {
@@ -49,6 +52,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
       </v-list>
       <template #append>
         <v-list slim>
+          <v-list-item :active="s.page === 'all'" :prepend-icon="mdiChartPie" :title="t('all.title')" @click="store.open('all')" />
+          <v-list-item :active="s.page === 'prices'" :prepend-icon="mdiCurrencyEur" :title="t('price.title')" @click="store.open('prices')" />
           <v-list-item :active="s.page === 'settings'" :prepend-icon="mdiCog" :title="t('nav.settings')" @click="store.open('settings')" />
         </v-list>
       </template>
@@ -59,6 +64,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
       <!-- Kept alive: what was typed stays while looking something up. -->
       <KeepAlive><ReadPage v-if="s.page === 'read'" :store="store" /></KeepAlive>
       <template v-if="s.loaded">
+        <AllPage v-if="s.page === 'all'" :store="store" />
+        <PricesPage v-if="s.page === 'prices'" :store="store" />
         <CircuitPage v-if="s.page === 'circuit' && chosen" :key="chosen.id" :store="store" :circuit="chosen" />
         <div v-else-if="s.page === 'circuit' && !s.error" class="empty ru-stagger">
           <h1 class="text-title">{{ t('empty') }}</h1>

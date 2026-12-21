@@ -7,21 +7,23 @@ import CircuitDialog from '../components/CircuitDialog.vue'
 import FormDialog from '../components/FormDialog.vue'
 import MeterDialog from '../components/MeterDialog.vue'
 import ReadingDialog from '../components/ReadingDialog.vue'
+import YearFigures from '../components/YearFigures.vue'
+import YearsView from '../components/YearsView.vue'
 import { date, errorText, highText, kindOf, kwh, period, reading, registerName, registers, valueOf } from '../format'
 import type { Store } from '../store'
-import type { Circuit, Entry, Meter, Register, Values, Year } from '../types'
+import type { Circuit, Entry, Meter, Register, Values } from '../types'
 
 const props = defineProps<{ store: Store, circuit: Circuit }>()
 const { t } = useI18n()
 const s = props.store.s
-const tab = ref('readings')
+const tab = ref('years')
 
 const active = computed(() => props.circuit.meters.find(m => !m.removed))
 /** "Ablesen" is about all circuits. */
 const canRead = computed(() => s.circuits.some(c => c.meters.some(m => !m.removed)))
 const newest = computed(() => active.value ?? props.circuit.meters.at(-1))
 const entries = computed(() => [...props.circuit.entries].reverse())
-const years = computed(() => [...props.circuit.years.years].reverse())
+const newestYear = computed(() => props.circuit.years.years.at(-1))
 const columns = computed(() => (['1.8.0', '1.8.1', '1.8.2'] as Register[]).filter(r => props.circuit.entries.some(e => r in e.values)))
 const meterOf = (e: Entry) => props.circuit.meters.find(m => m.id === e.meter)
 /** With HT or NT where all meters of the circuit agree on it. */
@@ -32,7 +34,6 @@ function columnName (r: Register) {
 }
 const cell = (e: Entry, r: Register) => { const wh = valueOf(e.values, r); return wh === undefined ? '' : reading(wh) }
 const values = (v: Values, m: Meter) => registers(kindOf(v)).map(r => `${registerName(r, m.ht)}: ${reading(valueOf(v, r) ?? 0)}`).join(', ')
-const yearName = (y: Year) => (y.first_year === y.year ? String(y.year) : `${y.first_year}–${y.year}`)
 
 /** One dialog at a time; `text` is the body of a question without fields. */
 const dialog = shallowRef<{ key: number, view: Component, props: object, text?: string } | null>(null)
@@ -48,7 +49,9 @@ function askDelete (title: string, text: string, id: string, params: object) {
 function deleteCircuit () {
   const { id, name, meters } = props.circuit
   const readings = meters.reduce((n, m) => n + m.readings.length, 0)
-  askDelete(t('circuit.deleteTitle', { name }), t('circuit.deleteText', { meters: t('circuit.meters', meters.length), readings: t('circuit.readings', readings) }), 'circuit.delete', { circuit: id, confirm: true })
+  const text = [t('circuit.deleteText', { meters: t('circuit.meters', meters.length), readings: t('circuit.readings', readings) })]
+  if (props.circuit.prices.length) text.push(t('circuit.deletePrices', props.circuit.prices.length))
+  askDelete(t('circuit.deleteTitle', { name }), text.join(' '), 'circuit.delete', { circuit: id, confirm: true })
 }
 function deleteMeter (m: Meter) {
   askDelete(t('meter.deleteTitle', { number: m.number }), t('meter.deleteText', { readings: t('circuit.readings', m.readings.length) }), 'meter.delete', { meter: m.id, confirm: true })
@@ -83,6 +86,8 @@ function deleteReading (e: Entry) {
     <v-alert v-if="circuit.error" type="error">{{ errorText(circuit.error) }}</v-alert>
     <v-alert v-if="s.high?.circuit === circuit.id" type="warning" closable :close-label="t('close')" @click:close="s.high = null">{{ highText(s.high.high) }}</v-alert>
 
+    <YearFigures v-if="newestYear" :year="newestYear" />
+
     <v-card class="pa-4">
       <h2 class="text-title">{{ t('meter.title') }}</h2>
       <p v-if="!circuit.meters.length" class="text-body text-muted">{{ t('meter.none') }}</p>
@@ -112,8 +117,8 @@ function deleteReading (e: Entry) {
 
     <v-card v-if="circuit.meters.length && !circuit.error" class="pa-4">
       <v-tabs v-model="tab">
-        <v-tab value="readings">{{ t('reading.tab') }}</v-tab>
         <v-tab value="years">{{ t('years.tab') }}</v-tab>
+        <v-tab value="readings">{{ t('reading.tab') }}</v-tab>
       </v-tabs>
       <v-table v-if="tab === 'readings'" class="ru-swap plain">
         <thead>
@@ -148,26 +153,7 @@ function deleteReading (e: Entry) {
         </tbody>
       </v-table>
       <div v-else class="ru-swap">
-        <v-table v-if="years.length" class="plain">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('years.year') }}</th>
-              <th scope="col">{{ t('years.period') }}</th>
-              <th scope="col" class="text-right">{{ t('years.used') }}</th>
-              <th scope="col" class="text-right">{{ t('years.perDay') }}</th>
-              <th scope="col" class="text-right">{{ t('years.per365') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="y in years" :key="y.year">
-              <td>{{ yearName(y) }}</td>
-              <td>{{ period(y.from, y.to) }}</td>
-              <td class="text-right">{{ kwh(y.total) }}</td>
-              <td class="text-right">{{ kwh(y.per_day) }}</td>
-              <td class="text-right">{{ y.per_365_days === null ? t('years.incomplete') : kwh(y.per_365_days) }}</td>
-            </tr>
-          </tbody>
-        </v-table>
+        <YearsView v-if="circuit.years.years.length" :years="circuit.years.years" />
         <p v-else class="text-body text-muted note">{{ t('years.none') }}</p>
         <p v-if="circuit.years.open_since" class="text-caption text-muted note">{{ t('years.open', { date: date(circuit.years.open_since) }) }}</p>
       </div>

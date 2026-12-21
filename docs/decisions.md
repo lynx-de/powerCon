@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D11, D12)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D13 to D17)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -50,10 +50,31 @@ A circuit recorded from November on has a first reading year of two winter month
 
 `config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten. Accent and light/dark count only where the system names none.
 
+## D13 — A single price covers HT and NT, HT/NT prices cover no normal consumption (2026-12-21)
+
+The kind of a meter can change at a replacement, the price periods do not have to follow. One price is a real tariff for a two-register meter. A normal meter under HT and NT prices has no price; guessing which of the two applies would be made up.
+
+## D14 — The base price counts every day of a reading year (2026-12-21)
+
+Also days without a meter: the contract runs on. It is stored in millionths of a euro per month.
+
+## D15 — A partly missing price shows the cost of the rest, marked (2026-12-21)
+
+With no priced day at all there is no figure, only "price missing". With some, the sum of the priced part is shown with "price partly missing", and no change of cost against the year before.
+
+## D16 — "Alle Stromkreise" groups by the whole name of a year (2026-12-21)
+
+A period "2024–2025" of one circuit is not added to the year 2025 of another. A change against the year before is shown only when both hold the same circuits and every one is complete.
+
+## D17 — Deleting a circuit with price periods asks first (2026-12-21)
+
+Also a circuit without meters: its price periods are typed in by hand and would be gone.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D13 to D17 |
 | 2026-12-21 | minor | D11, D12 |
 | 2026-12-21 | minor | D10 |
 | 2026-12-21 | minor | D8, D9 |

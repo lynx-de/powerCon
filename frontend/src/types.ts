@@ -5,7 +5,31 @@ export type HtRegister = '1.8.1' | '1.8.2'
 export type Kind = 'normal' | 'htnt'
 export interface Reading { id: number, date: string, values: Values }
 export interface Meter { id: number, number: string, ht: HtRegister, installed: string, start: Values, removed: { date: string, values: Values } | null, readings: Reading[] }
-export interface Year { first_year: number, year: number, from: string, to: string, days: number, total: number, per_day: number, per_365_days: number | null }
+/** Money in millionths of a euro. */
+export interface Cost { normal: number, ht: number, nt: number, base: number, total: number }
+export interface Totals {
+  first_year: number
+  year: number
+  normal: number
+  ht: number
+  nt: number
+  total: number
+  per_day: number
+  /** NT in thousandths of the total. */
+  nt_share: number | null
+  cost: Cost | null
+  cost_per_day: number | null
+  price_missing: boolean
+  calculated: boolean
+  /** Against the year before, in thousandths. */
+  change: number | null
+  cost_change: number | null
+}
+export interface Year extends Totals { from: string, to: string, days: number, per_365_days: number | null }
+export interface Part { circuit: number, name: string, total: number, share: number | null, cost: number | null, price_missing: boolean }
+export interface TotalYear extends Totals { incomplete: boolean, circuits: Part[] }
+export type Energy = { normal: number } | { ht: number, nt: number }
+export interface Price { id: number, from: string, energy: Energy, base: number }
 export interface Years { years: Year[], open_since: string | null }
 export interface Entry { kind: 'start' | 'reading' | 'end', meter: number, reading: number | null, date: string, values: Values, used: number | null }
 export interface High { per_day: number, usual_per_day: number }
@@ -22,6 +46,7 @@ export interface Circuit {
   meters: Meter[]
   years: Years
   entries: Entry[]
+  prices: Price[]
   /** Why the consumption cannot be calculated. */
   error: AppError | null
 }

@@ -1,6 +1,6 @@
 # powerCon: concept
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (incomplete reading years, D10)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (worked example for prices)
 
 ## Purpose
 
@@ -56,6 +56,17 @@ Feed-in (2.8.0), reading meters automatically, import and export, user accounts,
 - Days without a price give no cost. The view says that a price is missing instead of showing 0.
 - Readings are stored as whole watt-hours and prices as whole millionths of a euro per kWh, never as floating point, so all databases calculate the same. Currency is the euro.
 
+The NT share is NT in relation to HT and NT together; consumption on a normal register does not count.
+
+## Worked example
+
+One normal meter, installed 31.12.2024 at 1000 kWh, read on 31.12.2025 at 4650 kWh: 3650 kWh in 365 days, 10 kWh a day. 30 ct/kWh from 31.12.2024, 40 ct/kWh from 01.07.2025, base price 10 € a month.
+
+- 182 days before 1 July: 1820 kWh × 0.30 € = 546 €.
+- 183 days from 1 July: 1830 kWh × 0.40 € = 732 €.
+- Base price: 12 months × 10 € = 120 €.
+- Cost of the year: 1398 €, marked as calculated. With a reading of 2820 kWh on 01.07.2025 it is the same money, no longer calculated.
+
 ## Architecture
 
 Conventions of the `rust-app`, `rust-ui` and `rust-release` skills.
@@ -89,6 +100,7 @@ Recorded in `decisions.md`.
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | Worked example for prices |
 | 2026-12-21 | minor | Incomplete reading years (D10) |
 | 2026-12-21 | major | Evaluation per reading year instead of per month (D7) |
 | 2026-12-21 | minor | Approved by the owner; milestones moved to `ROADMAP.md` |
