@@ -41,7 +41,7 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 - [ ] Price periods per circuit: normal or HT/NT, base price
 - [ ] Costs with a price change between two readings, spread over the days and marked as calculated; visible hint when a price is missing
-- [ ] "Verlauf": reading years in kWh and euro, split into HT, NT and normal, with the change from the previous year
+- [ ] "Verlauf": reading years in kWh and euro, split into HT, NT and normal, with the change from the previous year (not against an incomplete year, D10)
 - [ ] Figures: consumption, cost, average per day, NT share
 - [ ] "Alle Stromkreise": totals and distribution
 

@@ -1,6 +1,6 @@
 # powerCon: concept
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** major (evaluation per reading year instead of per month, D7)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (incomplete reading years, D10)
 
 ## Purpose
 
@@ -47,6 +47,7 @@ Feed-in (2.8.0), reading meters automatically, import and export, user accounts,
 - Meters are read about once a year, in December. There are no monthly figures: they would only be the year divided by twelve.
 - The consumption of a reading year is measured, not estimated. Interim readings and a replacement do not start a new year; the end and start readings of a replacement can be the annual reading.
 - Reading years differ in length. Next to the measured consumption the view shows its dates, kWh per day and the value converted to 365 days. The comparison with the previous year uses kWh per day.
+- A reading year is incomplete when it has fewer than 304 days (the shortest time between two annual readings, 31 January to 1 December) or when no meter was in use for a while. It shows the measured consumption, its dates and kWh per day over the days with a meter. Instead of the value converted to 365 days it says "incomplete year", and the next year is not compared with it.
 - Without an annual reading the period runs on to the next one and is shown as one bar over several years, such as "2024–2025". The first period starts with the start reading of the first meter.
 - The time since the last annual reading is open: it shows "no annual reading yet" instead of a figure.
 - "Alle Stromkreise" adds up the reading years with the same name, even if their dates differ by some days.
@@ -88,6 +89,7 @@ Recorded in `decisions.md`.
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | Incomplete reading years (D10) |
 | 2026-12-21 | major | Evaluation per reading year instead of per month (D7) |
 | 2026-12-21 | minor | Approved by the owner; milestones moved to `ROADMAP.md` |
 | 2026-12-21 | new | First draft |

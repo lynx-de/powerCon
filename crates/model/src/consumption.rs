@@ -30,12 +30,14 @@ pub struct ReadingYear {
     pub year: i32,
     pub from: Date,
     pub to: Date,
+    /// Days with a meter in use; fewer than the whole period when there was none for a while.
     pub days: i64,
     #[serde(flatten)]
     pub used: Split,
     pub total: i64,
     pub per_day: i64,
-    pub per_365_days: i64,
+    /// None for an incomplete year (D10); such a year is no base for a comparison either.
+    pub per_365_days: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -115,6 +117,9 @@ fn rounded(a: i128, b: i64) -> i64 {
     i64::try_from((2 * a + b) / (2 * b)).unwrap_or(i64::MAX)
 }
 
+/// The shortest time between two annual readings, 31 January to 1 December. A shorter year is incomplete (D10).
+const FULL_YEAR_DAYS: i64 = 304;
+
 /// Consumption of a circuit per reading year, oldest first.
 pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
     let intervals = intervals(meters)?;
@@ -128,13 +133,16 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
         // The first start reading opens a year, but closes none.
         if to > start {
             let mut used = Split::default();
+            let mut days = 0;
             // A meter has a reading on each annual date, so no interval reaches across one.
             for i in intervals.iter().filter(|i| i.to <= to && (i.to > from || from == start)) {
                 used.normal += i.used.normal;
                 used.ht += i.used.ht;
                 used.nt += i.used.nt;
+                days += (i.to - i.from).whole_days();
             }
-            let (days, total) = ((to - from).whole_days(), used.total());
+            let total = used.total();
+            let is_complete = days >= FULL_YEAR_DAYS && days == (to - from).whole_days();
             years.push(ReadingYear {
                 first_year,
                 year,
@@ -143,8 +151,9 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
                 days,
                 used,
                 total,
-                per_day: rounded(total.into(), days),
-                per_365_days: rounded(i128::from(total) * 365, days),
+                // No day at all: the old meter was removed on one annual date, the new one installed on the next.
+                per_day: rounded(total.into(), days.max(1)),
+                per_365_days: is_complete.then(|| rounded(i128::from(total) * 365, days)),
             });
             from = to;
         }
@@ -206,7 +215,7 @@ mod tests {
             used: Split { normal: 1800, ht: 1200, nt: 650 },
             total: 3650,
             per_day: 10,
-            per_365_days: 3650,
+            per_365_days: Some(3650),
         };
         assert_eq!(got, ReadingYears { years: vec![year], open_since: Some(date!(2025 - 12 - 31)) });
         new.ht = HtRegister::Second;
@@ -253,8 +262,40 @@ mod tests {
         let got = reading_years(&[m]).unwrap().years;
         // 731 days with the leap day of 2024.
         let last = &got[1];
-        assert_eq!((last.first_year, last.year, last.days, last.per_day, last.per_365_days), (2024, 2025, 731, 1, 365));
+        assert_eq!(
+            (last.first_year, last.year, last.days, last.per_day, last.per_365_days),
+            (2024, 2025, 731, 1, Some(365))
+        );
         assert_eq!((got[0].first_year, got[0].year), (2022, 2023));
+    }
+
+    #[test]
+    fn an_incomplete_year_is_not_converted_to_365_days() {
+        // (days, per day, per 365 days) of each reading year.
+        let figures = |meters: &[Meter]| -> Vec<_> {
+            reading_years(meters).unwrap().years.iter().map(|y| (y.days, y.per_day, y.per_365_days)).collect()
+        };
+        // Data from November on, then a full year.
+        let m = meter(
+            1,
+            date!(2024 - 11 - 01),
+            one(0),
+            &[(date!(2024 - 12 - 31), one(1200)), (date!(2025 - 12 - 31), one(4850))],
+        );
+        assert_eq!(figures(&[m]), [(60, 20, None), (365, 10, Some(3650))]);
+        // The shortest time between two annual readings is a full year, one day less is not.
+        let m = |start: Date| meter(1, start, one(0), &[(date!(2025 - 12 - 01), one(3040))]);
+        assert_eq!(figures(&[m(date!(2025 - 01 - 31))]), [(304, 10, Some(3650))]);
+        assert_eq!(figures(&[m(date!(2025 - 02 - 01))]), [(303, 10, None)]);
+        // No meter in use for a month.
+        let mut old = meter(1, date!(2024 - 12 - 31), one(0), &[]);
+        old.removed = Some(Removal { date: date!(2025 - 03 - 01), values: one(600) });
+        let new = meter(2, date!(2025 - 04 - 01), one(0), &[(date!(2025 - 12 - 31), one(2740))]);
+        assert_eq!(figures(&[old.clone(), new]), [(334, 10, None)]);
+        // No meter in use for a whole reading year.
+        old.removed = Some(Removal { date: date!(2025 - 12 - 31), values: one(3650) });
+        let new = meter(2, date!(2026 - 12 - 31), one(0), &[]);
+        assert_eq!(figures(&[old, new]), [(365, 10, Some(3650)), (0, 0, None)]);
     }
 
     #[test]

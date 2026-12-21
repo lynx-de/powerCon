@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D8, D9)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D10)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -38,10 +38,15 @@ A new or corrected reading, and the end reading of a replaced meter, is compared
 
 30 December and 1 January are both one day away. The earlier one lies in the year it closes.
 
+## D10 — Incomplete reading years are not converted or compared (owner, 2026-12-21)
+
+A circuit recorded from November on has a first reading year of two winter months. Converted to 365 days, a heat pump would show far too much, and the next year would look like a big saving. The measured consumption stays visible. The rule is in `concept.md`, "How values are calculated".
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D10 |
 | 2026-12-21 | minor | D8, D9 |
 | 2026-12-21 | minor | D7 |
 | 2026-12-21 | new | D1 to D6 |

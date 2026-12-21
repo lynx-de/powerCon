@@ -18,7 +18,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 6 | **CSP allows inline styles** | Frontend | ☐ Open — confirm intent |
 | 7 | **Frontend rules nothing enforces** | Frontend | ☐ Open |
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
-| 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ☐ Open — confirm intent |
+| 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
 | 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
 
 ---
@@ -106,7 +106,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Blocked on:** a newer `@vue/test-utils`
 
 <a id="9"></a>
-## 9. Reading years with a gap or only a few days mislead — ☐ Open — confirm intent
+## 9. Reading years with a gap or only a few days mislead — ✅ Done
 
 **What happens.** Two cases in `reading_years` that `docs/concept.md` does not cover:
 
@@ -115,7 +115,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 
 **How it was found.** Code and security review of M1, by reading.
 
-**Blocked on:** nothing; decide before "Verlauf" in M3 shows these figures.
+**Done** 2026-12-21: such years are incomplete and have no value for 365 days (D10); kWh per day counts only days with a meter.
 
 <a id="10"></a>
 ## 10. Small findings from the reviews of M1 — ☐ Open
