@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** new
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D7)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -26,8 +26,13 @@ The charts are stacked bars and simple lines. Own components follow the design t
 
 The `rust-app` conventions say "no tokio in the apps". `sqlx` needs an async runtime, but covers SQLite, MySQL, MariaDB and PostgreSQL with one API. The runtime stays private to `crates/store`; everything above it is synchronous. The alternative is one separate driver per database and three times the query code.
 
+## D7 — Evaluation per reading year, not per month (2026-12-21)
+
+The owner reads the meters once a year, between the beginning and the end of December, with few exceptions. Monthly figures would be made up. A year therefore runs from one annual reading to the next, so its consumption is measured. Calendar years were the alternative; they would estimate up to a month at each end. The rule for the annual reading is in `concept.md`, "Terms"; nothing has to be marked by hand.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D7 |
 | 2026-12-21 | new | D1 to D6 |

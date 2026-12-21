@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M0 done)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (reading years instead of months)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -19,12 +19,12 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 - [ ] Model: circuit, meter (normal or HT/NT, register assignment), reading, replacement
 - [ ] Consumption across a replacement, also when the meter kind changes
-- [ ] Spreading readings over days and months, marked as calculated
+- [ ] Reading years: annual and interim readings, kWh per day, value converted to 365 days
 - [ ] SQLite storage with migrations
 - [ ] Commands and command line for creating, changing, deleting, replacing and reading
 - [ ] Refusal of values below the last one, warning for unusually high ones, check of later corrections
 
-**Done when:** a circuit with a replaced meter gives the right monthly consumption on the command line.
+**Done when:** a circuit with a replaced meter gives the right consumption per reading year on the command line.
 
 ## M2: Window for recording
 
@@ -40,8 +40,8 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 ## M3: Prices and evaluation
 
 - [ ] Price periods per circuit: normal or HT/NT, base price
-- [ ] Costs with a price change within a month, visible hint when a price is missing
-- [ ] "Verlauf": months in kWh and euro, split into HT, NT and normal, with the previous year
+- [ ] Costs with a price change between two readings, spread over the days and marked as calculated; visible hint when a price is missing
+- [ ] "Verlauf": reading years in kWh and euro, split into HT, NT and normal, with the change from the previous year
 - [ ] Figures: consumption, cost, average per day, NT share
 - [ ] "Alle Stromkreise": totals and distribution
 
@@ -82,5 +82,6 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | Reading years instead of months (D7) |
 | 2026-12-21 | minor | M0 done |
 | 2026-12-21 | new | M0 to M5 |

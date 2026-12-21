@@ -1,6 +1,6 @@
 # powerCon: concept
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (approved by the owner)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** major (evaluation per reading year instead of per month, D7)
 
 ## Purpose
 
@@ -14,6 +14,7 @@ Source: `Aufgabe.md`. Layout: draft B of `design/entwuerfe.html`, chosen by the 
 - **Meter** (Stromzähler): the device, with its number, installation date, start readings and, once replaced, removal date and end readings. A circuit has any number of meters over time, one active at a time.
 - **Register**: one counter of a meter. The kind is set per meter: normal (1.8.0) or HT/NT (1.8.1 and 1.8.2). Which of 1.8.1 and 1.8.2 is HT depends on the grid operator, so it can be swapped per meter; default is 1.8.1 = HT.
 - **Reading** (Ablesung): one date with one value per register of the meter.
+- **Reading year** (Ablesejahr): the time from one annual reading to the next, named after the year it closes. The annual reading of a year is the one closest to 31 December, from 1 December to 31 January. All other readings are interim readings.
 - **Price period** (Preiszeitraum): belongs to one circuit and is valid from a date until the next one starts. It holds the energy price (one, or HT and NT) and the monthly base price.
 
 ## What the app does
@@ -23,7 +24,7 @@ Source: `Aufgabe.md`. Layout: draft B of `design/entwuerfe.html`, chosen by the 
 - Enter readings for all active meters on one page. Consumption since the last reading appears while typing. A value below the last one is refused with a hint to replace the meter; an unusually high one only warns.
 - Correct and delete readings. A correction is checked against the readings before and after it.
 - Keep price periods per circuit.
-- Show per circuit and for all circuits: consumption and cost per month, split into HT, NT and normal; comparison with the previous year; average per day; NT share; distribution over the circuits.
+- Show per circuit and for all circuits: consumption and cost per reading year, split into HT, NT and normal; comparison with the previous year; average per day; NT share; distribution over the circuits.
 - Store the data locally (SQLite) or on a MySQL, MariaDB or PostgreSQL server.
 - German and English. The language follows the system, with a setting to override it.
 - Linux, macOS and Windows.
@@ -34,15 +35,22 @@ Feed-in (2.8.0), reading meters automatically, import and export, user accounts,
 
 ## Window
 
-- Left: the circuits with consumption and cost of the year, "Stromkreis anlegen…", and below them "Alle Stromkreise", "Strompreise" and "Einstellungen".
+- Left: the circuits with consumption and cost of the last closed reading year, "Stromkreis anlegen…", and below them "Alle Stromkreise", "Strompreise" and "Einstellungen".
 - Right: the chosen circuit with four figures, its meters as a timeline, and the tabs "Verlauf" and "Ablesungen". "Zähler wechseln…" and the main action "Ablesen" sit at the top.
 - "Strompreise" shows the periods of one circuit at a time, with a choice of circuit on top. The draft still shows one shared list.
+- "Verlauf" shows one bar per reading year. The draft still shows months.
 - Look, font, accent colour and light/dark follow the `rust-ui` design system.
 
 ## How values are calculated
 
 - Consumption between two readings of a meter is their difference per register. At a replacement the old meter counts up to its end reading and the new one from its start reading.
-- Readings rarely fall on the first of a month. Consumption between two readings is spread evenly over the days, then summed per month and price period. Such figures are marked as calculated.
+- Meters are read about once a year, in December. There are no monthly figures: they would only be the year divided by twelve.
+- The consumption of a reading year is measured, not estimated. Interim readings and a replacement do not start a new year; the end and start readings of a replacement can be the annual reading.
+- Reading years differ in length. Next to the measured consumption the view shows its dates, kWh per day and the value converted to 365 days. The comparison with the previous year uses kWh per day.
+- Without an annual reading the period runs on to the next one and is shown as one bar over several years, such as "2024–2025". The first period starts with the start reading of the first meter.
+- The time since the last annual reading is open: it shows "no annual reading yet" instead of a figure.
+- "Alle Stromkreise" adds up the reading years with the same name, even if their dates differ by some days.
+- When a price changes between two readings, the consumption between them is spread evenly over the days. Such costs are marked as calculated. A reading on the day of the change makes them exact.
 - Energy cost uses the price valid on each day. The base price counts per calendar month, by days when it changes within a month.
 - Days without a price give no cost. The view says that a price is missing instead of showing 0.
 - Readings are stored as whole watt-hours and prices as whole millionths of a euro per kWh, never as floating point, so all databases calculate the same. Currency is the euro.
@@ -63,7 +71,7 @@ The storage settings are kept in the app's config file, the database password on
 
 ## Checks
 
-- Unit tests in `model` for replacement, HT/NT, change of kind, price change within a month, leap day and missing price.
+- Unit tests in `model` for replacement, HT/NT, change of kind, price change between two readings, a reading in January, a year without a reading, interim reading, leap day and missing price.
 - The same storage tests against SQLite and, in containers on ports 20000–29999, MySQL, MariaDB and PostgreSQL.
 - A test that the German and English catalogs have the same keys.
 - `cargo xtask ci` as the gate.
@@ -80,5 +88,6 @@ Recorded in `decisions.md`.
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | major | Evaluation per reading year instead of per month (D7) |
 | 2026-12-21 | minor | Approved by the owner; milestones moved to `ROADMAP.md` |
 | 2026-12-21 | new | First draft |
