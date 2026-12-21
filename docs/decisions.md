@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D18 to D22)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D23)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -90,10 +90,15 @@ A changed host never gets the password of another one. `config.json` holds the r
 
 As `concept.md` says. The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
 
+## D23 — Only commands that need the data wait for each other (owner, 2026-12-21)
+
+One lock around the whole `Session` let a slow server hold up the settings too. Now `Session` locks the open database and `config.json` separately, so settings, `storage.check` and connecting to a new database go on while a command waits for its server. Commands on the data still run one after the other: `Store` has one connection, and every transaction takes the lock of the whole database anyway (D19), so more connections would only wait there. `storage.check` and `storage.change` run one after the other, so of two changes the later one counts. What is entered while a new database is still connecting goes to the old one.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D23 |
 | 2026-12-21 | minor | D18 to D22 |
 | 2026-12-21 | minor | D13 to D17 |
 | 2026-12-21 | minor | D11, D12 |

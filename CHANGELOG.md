@@ -2,6 +2,11 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
+## Unreleased
+
+### Fixed
+- A database server that is slow or does not answer no longer holds up the settings and the connection check.
+
 ## 26.52.01 — 2026-12-21
 
 ### New

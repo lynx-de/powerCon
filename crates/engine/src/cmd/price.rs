@@ -25,14 +25,15 @@ pub const CHANGE: CommandSpec = CommandSpec {
 pub const DELETE: CommandSpec =
     CommandSpec { id: "price.delete", label: "Delete a price period", params: "price: id", run: delete };
 
-fn list(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn list(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(tx.prices(circuit)?))
 }
 
-fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn create(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -42,7 +43,8 @@ fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
         base: i64,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(p.circuit)?;
     let mut prices = tx.prices(p.circuit)?;
     let new = Price { id: 0, from: p.from, energy: p.energy, base: p.base };
@@ -53,7 +55,7 @@ fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
     Ok(json!({ "id": id }))
 }
 
-fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn change(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -63,7 +65,8 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
         base: Option<i64>,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_price(p.price)?;
     let mut prices = tx.prices(circuit)?;
     let found = prices.iter_mut().find(|x| x.id == p.price).ok_or(powercon_store::Error::NotFound("price", p.price))?;
@@ -77,14 +80,15 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
     Ok(Value::Null)
 }
 
-fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
         price: i64,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_of_price(p.price)?;
     tx.delete_price(p.price)?;
     tx.commit()?;

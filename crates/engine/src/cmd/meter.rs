@@ -35,7 +35,7 @@ pub const DELETE: CommandSpec = CommandSpec {
     run: delete,
 };
 
-fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn create(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -48,7 +48,8 @@ fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
         ht: HtRegister,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(p.circuit)?;
     let mut meters = tx.meters(p.circuit)?;
     let new = Meter { removed: p.removed, ..new_meter(&p.number, p.ht, p.installed, p.start)? };
@@ -64,7 +65,7 @@ fn new_meter(number: &str, ht: HtRegister, installed: Date, start: Values) -> Re
     Ok(Meter { id: 0, number, ht, installed, start, removed: None, readings: Vec::new() })
 }
 
-fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn change(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -77,7 +78,8 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
         removed: Option<Option<Removal>>,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_meter(p.meter)?;
     let mut meters = tx.meters(circuit)?;
     let m = meters.iter_mut().find(|m| m.id == p.meter).ok_or(powercon_store::Error::NotFound("meter", p.meter))?;
@@ -95,7 +97,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
     Ok(Value::Null)
 }
 
-fn replace(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn replace(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -108,7 +110,8 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value, Error> {
         ht: HtRegister,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let name = tx.circuit_name(p.circuit)?;
     let mut meters = tx.meters(p.circuit)?;
     let old = meters.iter_mut().find(|m| m.removed.is_none()).ok_or(Error::NoActiveMeter(name))?;
@@ -123,7 +126,7 @@ fn replace(s: &mut Session, p: &Value) -> Result<Value, Error> {
     Ok(stored(id, high))
 }
 
-fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -132,7 +135,8 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
         confirm: bool,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let circuit = tx.circuit_of_meter(p.meter)?;
     if let Some(m) = tx.meters(circuit)?.into_iter().find(|m| m.id == p.meter)
         && !p.confirm

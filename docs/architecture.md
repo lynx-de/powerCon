@@ -42,7 +42,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 ## Window
 
-- The shell has two Tauri commands. `run` calls `Session::run` on a blocking thread, one command at a time. `appearance` reads font, accent colour and light/dark of the system (`src-tauri/src/appearance.rs`): on Linux from `kdeglobals` or `gsettings` and the XDG desktop portal, on Windows and macOS from the system. `build.rs` and `src-tauri/capabilities/main.json` allow only these two and no Tauri core API, for the window `main`. The CSP allows only the app's own files, inline styles (Vuetify) and the IPC.
+- The shell has two Tauri commands. `run` calls `Session::run` on a blocking thread. Commands run at the same time; only those that need the data wait for each other, and so do `storage.check` and `storage.change` (D23). `appearance` reads font, accent colour and light/dark of the system (`src-tauri/src/appearance.rs`): on Linux from `kdeglobals` or `gsettings` and the XDG desktop portal, on Windows and macOS from the system. `build.rs` and `src-tauri/capabilities/main.json` allow only these two and no Tauri core API, for the window `main`. The CSP allows only the app's own files, inline styles (Vuetify) and the IPC.
 - The shell embeds `frontend/dist`, built by `cargo xtask frontend`.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
 - `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.

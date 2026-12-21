@@ -29,7 +29,7 @@ fn password(s: &Session, server: &Server, given: Option<String>) -> Result<Optio
     given.map_or_else(|| s.keychain.get(server), |p| Ok(Some(p)))
 }
 
-fn check(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn check(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -37,13 +37,14 @@ fn check(s: &mut Session, p: &Value) -> Result<Value, Error> {
         password: Option<String>,
     }
     let p: Params = params(p)?;
+    let _connecting = s.lock_connecting();
     let password = password(s, &p.server, p.password)?;
     Store::check(&p.server, password.as_deref())?;
     Ok(Value::Null)
 }
 
 /// Nothing changes unless the new database can be opened.
-fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn change(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -53,7 +54,10 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
         password: Option<String>,
     }
     let p: Params = params(p)?;
-    let old = Settings::load(&s.config_dir)?;
+    let _connecting = s.lock_connecting();
+    // A broken file is an error before the password is kept.
+    Settings::load(&s.config_dir)?;
+    // Without locking the data: connecting may take long, and the other commands go on with the old database.
     let store = match &p.server {
         None => s.open_file()?,
         Some(server) => {
@@ -65,8 +69,10 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
             store
         }
     };
-    let new = Settings { server: p.server, ..old };
+    let mut current = s.lock();
+    let _config = s.lock_config();
+    let new = Settings { server: p.server, ..Settings::load(&s.config_dir)? };
     new.save(&s.config_dir)?;
-    s.store = Some(store);
+    *current = Some(store);
     Ok(json!(new))
 }

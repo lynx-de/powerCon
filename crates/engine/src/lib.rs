@@ -14,9 +14,10 @@ mod keychain;
 mod settings;
 
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use keychain::Keychain;
-use powercon_store::Store;
+use powercon_store::{Store, Tx};
 use serde_json::{Value, json};
 use settings::Settings;
 
@@ -104,15 +105,21 @@ pub struct CommandSpec {
     pub id: &'static str,
     pub label: &'static str,
     pub params: &'static str,
-    pub run: fn(&mut Session, &Value) -> Result<Value, Error>,
+    pub run: fn(&Session, &Value) -> Result<Value, Error>,
 }
 
-/// The app's state; the window reads it, commands change it.
+/// The app's state; the window reads it, commands change it. Commands may run at the same time: only those that need
+/// the data wait for each other (D23).
 pub struct Session {
     data_dir: PathBuf,
     config_dir: PathBuf,
+    /// Held by `storage.check` and `storage.change` from start to end: of two changes the later one counts. Whoever
+    /// takes several locks takes them in the order of these fields.
+    connecting: Mutex<()>,
     /// Opened by the first command that needs it.
-    store: Option<Store>,
+    store: Mutex<Option<Store>>,
+    /// Held from reading `config.json` to replacing it, never while waiting for a server.
+    config: Mutex<()>,
     keychain: Keychain,
 }
 
@@ -130,18 +137,39 @@ impl Session {
     }
 
     pub fn new(data_dir: PathBuf, config_dir: PathBuf) -> Session {
-        Session { data_dir, config_dir, store: None, keychain: Keychain::default() }
+        Session {
+            data_dir,
+            config_dir,
+            store: Mutex::default(),
+            connecting: Mutex::default(),
+            config: Mutex::default(),
+            keychain: Keychain::default(),
+        }
     }
 
-    pub(crate) fn store(&mut self) -> Result<&mut Store, Error> {
-        let store = match self.store.take() {
+    /// The data, for one command at a time. A panic leaves it usable: its transaction was rolled back.
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Option<Store>> {
+        self.store.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn lock_connecting(&self) -> MutexGuard<'_, ()> {
+        self.connecting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn lock_config(&self) -> MutexGuard<'_, ()> {
+        self.config.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Begins a transaction on the locked `store` and opens it when needed.
+    pub(crate) fn begin<'a>(&self, store: &'a mut Option<Store>) -> Result<Tx<'a>, Error> {
+        let open = match store.take() {
             Some(store) => store,
             None => match Settings::load(&self.config_dir)?.server {
                 None => self.open_file()?,
                 Some(server) => Store::connect(&server, self.keychain.get(&server)?.as_deref())?,
             },
         };
-        Ok(self.store.insert(store))
+        Ok(store.insert(open).begin()?)
     }
 
     fn open_file(&self) -> Result<Store, Error> {
@@ -149,12 +177,12 @@ impl Session {
     }
 
     /// Runs command `id`. A panic that escapes a command becomes an error (last-resort guard).
-    pub fn run(&mut self, id: &str, params: &Value) -> Result<Value, Error> {
+    pub fn run(&self, id: &str, params: &Value) -> Result<Value, Error> {
         let spec = commands().iter().find(|c| c.id == id).ok_or_else(|| Error::UnknownCommand(id.into()))?;
         self.run_spec(spec, params)
     }
 
-    fn run_spec(&mut self, spec: &CommandSpec, params: &Value) -> Result<Value, Error> {
+    fn run_spec(&self, spec: &CommandSpec, params: &Value) -> Result<Value, Error> {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, params)))
             .unwrap_or_else(|_| Err(Error::Panic(spec.id.into())))
     }
@@ -173,7 +201,7 @@ mod tests {
         (dir, session)
     }
 
-    fn fails(s: &mut Session, id: &str, params: Value) -> String {
+    fn fails(s: &Session, id: &str, params: Value) -> String {
         s.run(id, &params).unwrap_err().to_string()
     }
 
@@ -188,7 +216,7 @@ mod tests {
 
     #[test]
     fn version_and_unknown_commands() {
-        let (dir, mut s) = session();
+        let (dir, s) = session();
         assert_eq!(s.run("app.version", &Value::Null).unwrap(), env!("CARGO_PKG_VERSION"));
         assert!(matches!(s.run("nope", &Value::Null), Err(Error::UnknownCommand(_))));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "the version needs no database");
@@ -196,13 +224,14 @@ mod tests {
 
     #[test]
     fn a_panic_is_an_error_and_undoes_the_command() {
-        let (_dir, mut s) = session();
+        let (_dir, s) = session();
         let spec = CommandSpec {
             id: "test.panic",
             label: "",
             params: "",
             run: |s, _| {
-                let mut tx = s.store()?.begin()?;
+                let mut store = s.lock();
+                let mut tx = s.begin(&mut store)?;
                 tx.insert_circuit("half done")?;
                 panic!("on purpose")
             },
@@ -213,8 +242,8 @@ mod tests {
 
     #[test]
     fn a_circuit_with_a_replaced_meter() {
-        let (_dir, mut s) = session();
-        let mut run = |id: &str, params: Value| s.run(id, &params).unwrap();
+        let (_dir, s) = session();
+        let run = |id: &str, params: Value| s.run(id, &params).unwrap();
         let circuit = run("circuit.create", json!({ "name": " Haushalt " }))["id"].clone();
         let start = json!({ "1.8.0": 1_000_000 });
         let old = json!({ "circuit": circuit, "number": "A", "installed": "2024-12-31", "start": start });
@@ -252,20 +281,18 @@ mod tests {
 
     #[test]
     fn corrections_and_refusals() {
-        let (_dir, mut s) = session();
+        let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
-        assert!(fails(&mut s, "meter.replace", json!({ "circuit": 1, "date": "2026-02-01", "end": { "1.8.0": 1 }, "number": "B", "start": { "1.8.0": 0 } })).contains("no active meter"));
+        assert!(fails(&s, "meter.replace", json!({ "circuit": 1, "date": "2026-02-01", "end": { "1.8.0": 1 }, "number": "B", "start": { "1.8.0": 0 } })).contains("no active meter"));
         let meter = json!({ "circuit": 1, "number": "A", "installed": "2026-01-01", "start": { "1.8.0": 0 } });
         s.run("meter.create", &meter).unwrap();
-        assert!(fails(&mut s, "meter.create", meter).contains("one active meter"));
+        assert!(fails(&s, "meter.create", meter).contains("one active meter"));
         let reading = |date: &str, wh: i64| json!({ "meter": 1, "date": date, "values": { "1.8.0": wh } });
         s.run("reading.create", &reading("2026-02-01", 310)).unwrap();
         let high = s.run("reading.create", &reading("2026-03-01", 3110)).unwrap();
         assert_eq!(high["unusually_high"], json!({ "per_day": 100, "usual_per_day": 10 }));
-        assert!(fails(&mut s, "reading.create", reading("2026-04-01", 3000)).contains("below the 3110 Wh"));
-        assert!(
-            fails(&mut s, "reading.change", json!({ "reading": 1, "values": { "1.8.0": 4000 } })).contains("below")
-        );
+        assert!(fails(&s, "reading.create", reading("2026-04-01", 3000)).contains("below the 3110 Wh"));
+        assert!(fails(&s, "reading.change", json!({ "reading": 1, "values": { "1.8.0": 4000 } })).contains("below"));
         s.run("reading.change", &json!({ "reading": 2, "date": "2026-03-02", "values": { "1.8.0": 600 } })).unwrap();
 
         // Replace, take it back, and change the kind of a meter without readings.
@@ -274,7 +301,7 @@ mod tests {
         });
         let high = s.run("meter.replace", &replace).unwrap();
         assert_eq!(high["unusually_high"], json!({ "per_day": 280, "usual_per_day": 10 }));
-        assert!(fails(&mut s, "meter.change", json!({ "meter": 1, "removed": null })).contains("overlap"));
+        assert!(fails(&s, "meter.change", json!({ "meter": 1, "removed": null })).contains("overlap"));
         s.run("meter.change", &json!({ "meter": 2, "start": { "1.8.1": 0, "1.8.2": 0 } })).unwrap();
         s.run("meter.delete", &json!({ "meter": 2 })).unwrap();
         s.run("meter.change", &json!({ "meter": 1, "number": "A2" })).unwrap();
@@ -293,8 +320,8 @@ mod tests {
         let earlier = s.run("meter.create", &earlier).unwrap()["id"].clone();
         s.run("meter.delete", &json!({ "meter": earlier })).unwrap();
 
-        assert!(fails(&mut s, "meter.delete", json!({ "meter": 1 })).contains("2 reading(s)"));
-        assert!(fails(&mut s, "circuit.delete", json!({ "circuit": 1 })).contains("1 meter(s) and 2 reading(s)"));
+        assert!(fails(&s, "meter.delete", json!({ "meter": 1 })).contains("2 reading(s)"));
+        assert!(fails(&s, "circuit.delete", json!({ "circuit": 1 })).contains("1 meter(s) and 2 reading(s)"));
         s.run("reading.delete", &json!({ "reading": 1 })).unwrap();
         s.run("circuit.rename", &json!({ "circuit": 1, "name": "b" })).unwrap();
         assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "b" }]));
@@ -305,7 +332,7 @@ mod tests {
     /// The worked example of `docs/concept.md`, through the commands.
     #[test]
     fn prices_give_cost_per_year_and_over_all_circuits() {
-        let (_dir, mut s) = session();
+        let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
         let meter = json!({ "circuit": 1, "number": "A", "installed": "2024-12-31", "start": { "1.8.0": 1_000_000 } });
         s.run("meter.create", &meter).unwrap();
@@ -314,8 +341,8 @@ mod tests {
         let price = |from: &str, normal: i64| json!({ "circuit": 1, "from": from, "energy": { "normal": normal }, "base": 10_000_000 });
         s.run("price.create", &price("2024-12-31", 300_000)).unwrap();
         s.run("price.create", &price("2025-07-01", 400_000)).unwrap();
-        assert!(fails(&mut s, "price.create", price("2025-07-01", 1)).contains("already a price period"));
-        assert!(fails(&mut s, "price.change", json!({ "price": 2, "from": "2024-12-31" })).contains("already"));
+        assert!(fails(&s, "price.create", price("2025-07-01", 1)).contains("already a price period"));
+        assert!(fails(&s, "price.change", json!({ "price": 2, "from": "2024-12-31" })).contains("already"));
         let years = s.run("consumption.years", &json!({ "circuit": 1 })).unwrap();
         assert_eq!(years["years"][0]["cost"]["total"], 1_398_000_000i64);
         assert_eq!(years["years"][0]["calculated"], true);
@@ -330,7 +357,7 @@ mod tests {
             json!({ "id": 2, "from": "2025-07-01", "energy": { "normal": 300_000 }, "base": 10_000_000 })
         );
         s.run("price.delete", &json!({ "price": 2 })).unwrap();
-        assert!(fails(&mut s, "price.delete", json!({ "price": 2 })).contains("no price 2"));
+        assert!(fails(&s, "price.delete", json!({ "price": 2 })).contains("no price 2"));
 
         // A circuit with nothing but prices is not deleted without asking.
         s.run("circuit.create", &json!({ "name": "b" })).unwrap();
@@ -339,12 +366,12 @@ mod tests {
             &json!({ "circuit": 2, "from": "2025-01-01", "energy": { "ht": 1, "nt": 1 }, "base": 0 }),
         )
         .unwrap();
-        assert!(fails(&mut s, "circuit.delete", json!({ "circuit": 2 })).contains("1 price period(s)"));
+        assert!(fails(&s, "circuit.delete", json!({ "circuit": 2 })).contains("1 price period(s)"));
     }
 
     #[test]
     fn checking_a_reading_stores_nothing() {
-        let (_dir, mut s) = session();
+        let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
         let meter = json!({ "circuit": 1, "number": "A", "installed": "2026-01-01", "start": { "1.8.0": 0 } });
         s.run("meter.create", &meter).unwrap();
@@ -355,7 +382,7 @@ mod tests {
         s.run("reading.create", &reading("2026-02-01", 310)).unwrap();
         let got = s.run("reading.check", &reading("2026-03-01", 3110)).unwrap();
         assert_eq!(got["unusually_high"], json!({ "per_day": 100, "usual_per_day": 10 }));
-        assert!(fails(&mut s, "reading.check", reading("2026-03-01", 300)).contains("below"));
+        assert!(fails(&s, "reading.check", reading("2026-03-01", 300)).contains("below"));
         let entries = s.run("consumption.entries", &json!({ "circuit": 1 })).unwrap();
         assert_eq!(
             entries,
@@ -370,25 +397,25 @@ mod tests {
 
     #[test]
     fn settings_are_kept_and_a_broken_file_is_not_overwritten() {
-        let (dir, mut s) = session();
+        let (dir, s) = session();
         let none = json!({ "language": null, "accent": null, "dark": null, "server": null });
         assert_eq!(s.run("settings.show", &Value::Null).unwrap(), none);
         s.run("settings.change", &json!({ "language": "de", "dark": true })).unwrap();
         s.run("settings.change", &json!({ "accent": "orange", "dark": null })).unwrap();
         let shown = s.run("settings.show", &Value::Null).unwrap();
         assert_eq!(shown, json!({ "language": "de", "accent": "orange", "dark": null, "server": null }));
-        assert!(fails(&mut s, "settings.change", json!({ "language": "fr" })).contains("fr"));
+        assert!(fails(&s, "settings.change", json!({ "language": "fr" })).contains("fr"));
 
         let file = dir.path().join("config/config.json");
         std::fs::write(&file, "{ broken").unwrap();
-        assert!(fails(&mut s, "settings.show", Value::Null).starts_with("config.json: "));
-        assert!(fails(&mut s, "settings.change", json!({ "language": "en" })).starts_with("config.json: "));
+        assert!(fails(&s, "settings.show", Value::Null).starts_with("config.json: "));
+        assert!(fails(&s, "settings.change", json!({ "language": "en" })).starts_with("config.json: "));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken");
     }
 
     #[test]
     fn a_server_that_fails_changes_nothing() {
-        let (dir, mut s) = session();
+        let (dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
         // Bound and closed again: nobody listens.
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
@@ -408,13 +435,62 @@ mod tests {
         // With an unreachable server in the settings, the settings still open and the local file can be chosen.
         std::fs::create_dir_all(dir.path().join("config")).unwrap();
         std::fs::write(dir.path().join("config/config.json"), json!({ "server": server }).to_string()).unwrap();
-        let mut s = Session::new(dir.path().join("data"), dir.path().join("config"));
+        let s = Session::new(dir.path().join("data"), dir.path().join("config"));
         assert_eq!(s.run("circuit.list", &Value::Null).unwrap_err().to_json()["code"], "unreachable");
         s.run("settings.change", &json!({ "language": "de" })).unwrap();
         let shown = s.run("settings.show", &Value::Null).unwrap();
         assert_eq!((&shown["server"]["port"], &shown["server"]["tls"]), (&json!(port), &json!("verify")));
         s.run("storage.change", &json!({ "server": null })).unwrap();
         assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]));
+    }
+
+    #[test]
+    fn a_slow_database_holds_up_only_what_needs_it() {
+        let (_dir, s) = session();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let server = json!({ "kind": "postgres", "host": "127.0.0.1", "port": port, "database": "d", "user": "u" });
+        // As a command that waits for its server.
+        let slow = s.lock();
+        std::thread::scope(|scope| {
+            let (done, wait) = std::sync::mpsc::channel();
+            let s = &s;
+            scope.spawn(move || {
+                s.run("app.version", &Value::Null).unwrap();
+                s.run("settings.change", &json!({ "language": "de" })).unwrap();
+                s.run("settings.show", &Value::Null).unwrap();
+                for id in ["storage.check", "storage.change"] {
+                    assert_eq!(s.run(id, &json!({ "server": server })).unwrap_err().to_json()["code"], "unreachable");
+                }
+                done.send(()).unwrap();
+            });
+            let result = wait.recv_timeout(std::time::Duration::from_secs(30));
+            // Before the assertion, else a failure would wait for the thread forever.
+            drop(slow);
+            result.unwrap();
+        });
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([]));
+    }
+
+    #[test]
+    fn settings_changed_while_the_storage_changes_are_kept() {
+        let (dir, s) = session();
+        let slow = s.lock();
+        std::thread::scope(|scope| {
+            let s = &s;
+            let storage = scope.spawn(|| s.run("storage.change", &json!({ "server": null })).unwrap());
+            // It has opened the file and now waits for the data.
+            let started = std::time::Instant::now();
+            while !dir.path().join("data/powercon.db").exists() && started.elapsed().as_secs() < 10 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let (done, wait) = std::sync::mpsc::channel();
+            scope.spawn(move || done.send(s.run("settings.change", &json!({ "language": "de" })).is_ok()));
+            let result = wait.recv_timeout(std::time::Duration::from_secs(10));
+            drop(slow);
+            assert_eq!(result, Ok(true));
+            assert_eq!(storage.join().unwrap()["language"], "de");
+        });
     }
 
     /// The window shows no English message to a German user where it can say it itself.
@@ -470,7 +546,7 @@ mod tests {
 
     #[test]
     fn hostile_params_never_panic() {
-        let (_dir, mut s) = session();
+        let (_dir, s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
         s.run(
             "meter.create",

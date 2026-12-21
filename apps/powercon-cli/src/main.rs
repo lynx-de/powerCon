@@ -49,7 +49,7 @@ fn run(id: &str, params: Option<&str>) -> ExitCode {
         Some(Ok(v)) => v,
         Some(Err(e)) => return fail(format!("params are not JSON: {e}")),
     };
-    match Session::open().and_then(|mut s| s.run(id, &params)) {
+    match Session::open().and_then(|s| s.run(id, &params)) {
         Ok(v) => out(format_args!("{v:#}")),
         Err(e) => fail(e),
     }

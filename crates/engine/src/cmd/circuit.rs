@@ -29,31 +29,33 @@ pub(super) struct Id {
     pub circuit: i64,
 }
 
-fn list(s: &mut Session, _: &Value) -> Result<Value, Error> {
-    let circuits = s.store()?.begin()?.circuits()?;
+fn list(s: &Session, _: &Value) -> Result<Value, Error> {
+    let circuits = s.begin(&mut s.lock())?.circuits()?;
     Ok(circuits.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect())
 }
 
-fn show(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn show(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     Ok(json!({ "id": circuit, "name": tx.circuit_name(circuit)?, "meters": tx.meters(circuit)? }))
 }
 
-fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn create(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
         name: String,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let id = tx.insert_circuit(clean_name(&p.name)?)?;
     tx.commit()?;
     Ok(json!({ "id": id }))
 }
 
-fn rename(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn rename(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -61,14 +63,15 @@ fn rename(s: &mut Session, p: &Value) -> Result<Value, Error> {
         name: String,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(p.circuit)?;
     tx.rename_circuit(p.circuit, clean_name(&p.name)?)?;
     tx.commit()?;
     Ok(Value::Null)
 }
 
-fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -77,7 +80,8 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value, Error> {
         confirm: bool,
     }
     let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let name = tx.circuit_name(p.circuit)?;
     let meters = tx.meters(p.circuit)?;
     let prices = tx.prices(p.circuit)?.len();

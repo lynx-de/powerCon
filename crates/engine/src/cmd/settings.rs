@@ -19,7 +19,7 @@ fn load(s: &Session) -> Result<Settings, Error> {
     Settings::load(&s.config_dir)
 }
 
-fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn change(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {
@@ -31,6 +31,7 @@ fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {
         dark: Option<Option<bool>>,
     }
     let p: Params = params(p)?;
+    let _config = s.lock_config();
     let old = load(s)?;
     let new = Settings {
         language: p.language.unwrap_or(old.language),

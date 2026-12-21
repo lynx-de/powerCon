@@ -11,12 +11,12 @@
 
 mod appearance;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use powercon_engine::Session;
 use serde_json::Value;
 
-type Shared = Arc<Mutex<Session>>;
+type Shared = Arc<Session>;
 
 /// The commands the window may call (see `build.rs` and `capabilities/`).
 mod ipc {
@@ -31,11 +31,9 @@ mod ipc {
     pub async fn run(session: tauri::State<'_, Shared>, id: String, params: Value) -> Result<Value, Value> {
         let session = Shared::clone(&session);
         // A blocking thread: commands do I/O, and the storage runtime (D6) must not start inside an async one.
-        tauri::async_runtime::spawn_blocking(move || {
-            session.lock().unwrap_or_else(PoisonError::into_inner).run(&id, &params).map_err(|e| e.to_json())
-        })
-        .await
-        .map_err(|e| Value::from(format!("internal error: {e}")))?
+        tauri::async_runtime::spawn_blocking(move || session.run(&id, &params).map_err(|e| e.to_json()))
+            .await
+            .map_err(|e| Value::from(format!("internal error: {e}")))?
     }
 
     /// Font, accent colour and light/dark of the system.
@@ -50,7 +48,7 @@ mod ipc {
 /// Opens the window; returns when it is closed.
 pub fn run_app(session: Session) -> Result<(), String> {
     tauri::Builder::default()
-        .manage(Shared::new(Mutex::new(session)))
+        .manage(Shared::new(session))
         .invoke_handler(tauri::generate_handler![ipc::run, ipc::appearance])
         .run(tauri::generate_context!())
         .map_err(|e| e.to_string())

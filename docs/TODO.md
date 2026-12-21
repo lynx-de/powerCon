@@ -12,10 +12,10 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 |---|---|---|---|
 | 1 | **Gaps in the `cargo xtask` checks** | Ops | ☐ Open |
 | 2 | **Panic guard of `Session::run` has no test** | Backend | ✅ Done |
-| 3 | **Commands run one at a time** (`src-tauri/src/lib.rs`) | Backend | ☐ Open — confirm intent |
+| 3 | **Commands run one at a time** (`src-tauri/src/lib.rs`) | Backend | ✅ Done |
 | 4 | **Missing `frontend/dist` gives a blank window without a message** | Backend | ☐ Open |
 | 5 | **`powercon --version` prints nothing in a Windows release build** | Backend | ☐ Open |
-| 6 | **CSP allows inline styles** | Frontend | ☐ Open — confirm intent |
+| 6 | **CSP allows inline styles** | Frontend | ✖ Dropped |
 | 7 | **Frontend rules nothing enforces** | Frontend | ☐ Open |
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
 | 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
@@ -53,13 +53,13 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Done** 2026-12-21: `a_panic_is_an_error_and_undoes_the_command` in `crates/engine/src/lib.rs`.
 
 <a id="3"></a>
-## 3. Commands run one at a time — ☐ Open — confirm intent
+## 3. Commands run one at a time — ✅ Done
 
 **What happens.** The shell keeps one `Mutex<Session>`, so a slow command, such as a query to a remote database, holds up every other one. Simple and safe for local data. Since M4 a server has ten seconds per step, so an unreachable one holds up the window for up to ten seconds; after a failed attempt to connect again, commands fail at once for ten seconds.
 
 **How it was found.** Security review of M0, by reading.
 
-**Blocked on:** nothing
+**Done** 2026-12-21: only commands that need the data wait for each other (D23); `a_slow_database_holds_up_only_what_needs_it` in `crates/engine/src/lib.rs`.
 
 <a id="4"></a>
 ## 4. Missing `frontend/dist` gives a blank window without a message — ☐ Open
@@ -80,13 +80,13 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **Blocked on:** nothing; decide with the packages in M5.
 
 <a id="6"></a>
-## 6. CSP allows inline styles — ☐ Open — confirm intent
+## 6. CSP allows inline styles — ✖ Dropped
 
 **What happens.** `style-src` in `src-tauri/tauri.conf.json` holds `'unsafe-inline'`, taken over from iRetroSync for Vuetify's theme styles. Injected markup could restyle the window; `v-html` is forbidden by ESLint.
 
 **How it was found.** Security review of M0.
 
-**Blocked on:** nothing
+**Dropped** 2026-12-21 (owner): no security problem. Scripts are limited to the app's own files, `v-html` is forbidden, and the CSP lets styles load nothing from outside.
 
 <a id="7"></a>
 ## 7. Frontend rules nothing enforces — ☐ Open
@@ -203,8 +203,12 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 - `run <id> -` cuts standard input at 1 MiB without saying so.
 - `cargo xtask databases`: the password is a 64-bit hash of the process id, the throwaway key in `target/xtask-databases.pem` has default permissions.
 - The keychain was not tried for real (tests use one in memory): not with KWallet or GNOME Keyring, not on macOS or Windows, not on Linux without a secret service.
+- `storage.change`, also to the local file, waits for a data command that waits for its server, so for up to ten seconds or more when several are queued. A command queued before the switch runs on the new database afterwards, with ids from the old one.
+- While a new server is connecting, the window neither blocks nor warns: a reading entered then goes to the old database and is out of sight after the switch (D23).
+- `storage.check` with `tls: "off"` and no password uses the stored password over a connection without TLS.
+- `storage.change` keeps the password in the keychain before it saves `config.json`; when saving fails, the password stays.
 - Settings page: success and the warning for unchecked TLS show in the same blue as information; the browser reports form fields without a label while the form renders.
 
-**How it was found.** Code and security review and browser check of M4.
+**How it was found.** Code and security review and browser check of M4, and the reviews of entry 3.
 
 **Blocked on:** nothing

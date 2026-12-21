@@ -27,27 +27,30 @@ pub const ENTRIES: CommandSpec = CommandSpec {
     run: list_entries,
 };
 
-fn list_entries(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn list_entries(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(entries(&tx.meters(circuit)?)?))
 }
 
-fn years(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn years(s: &Session, p: &Value) -> Result<Value, Error> {
     let Id { circuit } = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     tx.circuit_name(circuit)?;
     Ok(json!(reading_years(&tx.meters(circuit)?, &tx.prices(circuit)?)?))
 }
 
 /// A circuit whose data fails the check makes the whole sum fail: a total without it would mislead.
-fn all(s: &mut Session, p: &Value) -> Result<Value, Error> {
+fn all(s: &Session, p: &Value) -> Result<Value, Error> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Params {}
     let Params {} = params(p)?;
-    let mut tx = s.store()?.begin()?;
+    let mut store = s.lock();
+    let mut tx = s.begin(&mut store)?;
     let mut circuits = Vec::new();
     for (id, name) in tx.circuits()? {
         let years = reading_years(&tx.meters(id)?, &tx.prices(id)?)?.years;
