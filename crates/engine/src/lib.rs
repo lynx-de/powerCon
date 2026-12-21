@@ -10,11 +10,12 @@
 )]
 
 mod cmd;
+mod settings;
 
 use std::path::PathBuf;
 
 use powercon_store::Store;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub use cmd::commands;
 
@@ -30,12 +31,51 @@ pub enum Error {
     Confirm { name: String, meters: usize, readings: usize },
     #[error("{0} has no active meter to replace")]
     NoActiveMeter(String),
-    #[error("the system names no folder for app data; set POWERCON_DATA_DIR")]
+    #[error("the system names no folder for app data; set POWERCON_DATA_DIR and POWERCON_CONFIG_DIR")]
     NoDataDir,
+    #[error("config.json: {0}")]
+    Config(std::io::Error),
     #[error(transparent)]
     Model(#[from] powercon_model::Error),
     #[error(transparent)]
     Store(#[from] powercon_store::Error),
+}
+
+impl Error {
+    /// For the window: a code it has a text for in every language, the values for that text, and the English message
+    /// for the codes that need it. Dates are ISO, values are watt-hours.
+    pub fn to_json(&self) -> Value {
+        use powercon_model::Error as M;
+        let (code, args) = match self {
+            Error::Confirm { name, meters, readings } => {
+                ("confirm", json!({ "name": name, "meters": meters, "readings": readings }))
+            }
+            Error::NoActiveMeter(name) => ("no_active_meter", json!({ "name": name })),
+            Error::NoDataDir => ("no_data_dir", json!({})),
+            Error::Config(_) => ("config", json!({})),
+            Error::Store(powercon_store::Error::NotFound(..)) => ("not_found", json!({})),
+            Error::Store(_) => ("storage", json!({})),
+            Error::Model(e) => match e {
+                M::Name => ("name", json!({})),
+                M::DateRange(date) => ("date_range", json!({ "date": date })),
+                M::ValueRange(_) => ("value_range", json!({ "max": powercon_model::MAX_WH })),
+                M::Kind(date, number) => ("kind", json!({ "date": date, "number": number })),
+                M::OutsideMeter { date, number } => ("outside_meter", json!({ "date": date, "number": number })),
+                M::SameDay(date, number) => ("same_day", json!({ "date": date, "number": number })),
+                M::Below { register, date, value, previous_date, previous } => (
+                    "below",
+                    json!({
+                        "register": register, "date": date, "value": value,
+                        "previous_date": previous_date, "previous": previous,
+                    }),
+                ),
+                M::Overlap(a, b) => ("overlap", json!({ "a": a, "b": b })),
+            },
+            // Bugs of the window, not mistakes of the user.
+            Error::UnknownCommand(_) | Error::Panic(_) | Error::Params(_) => ("internal", json!({})),
+        };
+        json!({ "code": code, "args": args, "message": self.to_string() })
+    }
 }
 
 /// One command: id, English label for the command line, documentation of its params, and what it does.
@@ -49,22 +89,26 @@ pub struct CommandSpec {
 /// The app's state; the window reads it, commands change it.
 pub struct Session {
     data_dir: PathBuf,
+    config_dir: PathBuf,
     /// Opened by the first command that needs it.
     store: Option<Store>,
 }
 
 impl Session {
-    /// A session on the user's data: in `POWERCON_DATA_DIR`, else in the system's folder for app data.
+    /// A session on the user's data and settings: in `POWERCON_DATA_DIR` and `POWERCON_CONFIG_DIR`, else in the
+    /// system's folders for them.
     pub fn open() -> Result<Session, Error> {
-        let data_dir = match std::env::var_os("POWERCON_DATA_DIR").filter(|d| !d.is_empty()) {
-            Some(dir) => dir.into(),
-            None => dirs::data_dir().ok_or(Error::NoDataDir)?.join("powercon"),
+        let dir = |variable: &str, system: Option<PathBuf>| -> Result<PathBuf, Error> {
+            match std::env::var_os(variable).filter(|d| !d.is_empty()) {
+                Some(dir) => Ok(dir.into()),
+                None => Ok(system.ok_or(Error::NoDataDir)?.join("powercon")),
+            }
         };
-        Ok(Session::new(data_dir))
+        Ok(Session::new(dir("POWERCON_DATA_DIR", dirs::data_dir())?, dir("POWERCON_CONFIG_DIR", dirs::config_dir())?))
     }
 
-    pub fn new(data_dir: PathBuf) -> Session {
-        Session { data_dir, store: None }
+    pub fn new(data_dir: PathBuf, config_dir: PathBuf) -> Session {
+        Session { data_dir, config_dir, store: None }
     }
 
     pub(crate) fn store(&mut self) -> Result<&mut Store, Error> {
@@ -95,7 +139,7 @@ mod tests {
     /// A session on an empty folder; the folder goes when the first value is dropped.
     fn session() -> (tempfile::TempDir, Session) {
         let dir = tempfile::tempdir().unwrap();
-        let session = Session::new(dir.path().into());
+        let session = Session::new(dir.path().join("data"), dir.path().join("config"));
         (dir, session)
     }
 
@@ -227,6 +271,91 @@ mod tests {
     }
 
     #[test]
+    fn checking_a_reading_stores_nothing() {
+        let (_dir, mut s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let meter = json!({ "circuit": 1, "number": "A", "installed": "2026-01-01", "start": { "1.8.0": 0 } });
+        s.run("meter.create", &meter).unwrap();
+        let reading = |date: &str, wh: i64| json!({ "meter": 1, "date": date, "values": { "1.8.0": wh } });
+        let got = s.run("reading.check", &reading("2026-02-01", 310)).unwrap();
+        let since = json!({ "from": "2026-01-01", "days": 31, "total": 310, "per_day": 10 });
+        assert_eq!(got, json!({ "since_last": since, "unusually_high": null }));
+        s.run("reading.create", &reading("2026-02-01", 310)).unwrap();
+        let got = s.run("reading.check", &reading("2026-03-01", 3110)).unwrap();
+        assert_eq!(got["unusually_high"], json!({ "per_day": 100, "usual_per_day": 10 }));
+        assert!(fails(&mut s, "reading.check", reading("2026-03-01", 300)).contains("below"));
+        let entries = s.run("consumption.entries", &json!({ "circuit": 1 })).unwrap();
+        assert_eq!(
+            entries,
+            json!([
+                { "kind": "start", "meter": 1, "reading": null, "date": "2026-01-01", "values": { "1.8.0": 0 },
+                  "used": null },
+                { "kind": "reading", "meter": 1, "reading": 1, "date": "2026-02-01", "values": { "1.8.0": 310 },
+                  "used": 310 },
+            ])
+        );
+    }
+
+    #[test]
+    fn settings_are_kept_and_a_broken_file_is_not_overwritten() {
+        let (dir, mut s) = session();
+        let none = json!({ "language": null, "accent": null, "dark": null });
+        assert_eq!(s.run("settings.show", &Value::Null).unwrap(), none);
+        s.run("settings.change", &json!({ "language": "de", "dark": true })).unwrap();
+        s.run("settings.change", &json!({ "accent": "orange", "dark": null })).unwrap();
+        let shown = s.run("settings.show", &Value::Null).unwrap();
+        assert_eq!(shown, json!({ "language": "de", "accent": "orange", "dark": null }));
+        assert!(fails(&mut s, "settings.change", json!({ "language": "fr" })).contains("fr"));
+
+        let file = dir.path().join("config/config.json");
+        std::fs::write(&file, "{ broken").unwrap();
+        assert!(fails(&mut s, "settings.show", Value::Null).starts_with("config.json: "));
+        assert!(fails(&mut s, "settings.change", json!({ "language": "en" })).starts_with("config.json: "));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken");
+    }
+
+    /// The window shows no English message to a German user where it can say it itself.
+    #[test]
+    fn every_error_has_a_text_in_the_window() {
+        use powercon_model::Error as M;
+        let day = time::macros::date!(2026 - 01 - 01);
+        let a = || "a".to_string();
+        let errors: Vec<Error> = vec![
+            Error::UnknownCommand(a()),
+            Error::Panic(a()),
+            Error::Confirm { name: a(), meters: 1, readings: 1 },
+            Error::NoActiveMeter(a()),
+            Error::NoDataDir,
+            Error::Config(std::io::Error::other("x")),
+            powercon_store::Error::NotFound("meter", 1).into(),
+            powercon_store::Error::Io(std::io::Error::other("x")).into(),
+            M::Name.into(),
+            M::DateRange(day).into(),
+            M::ValueRange(1).into(),
+            M::Kind(day, a()).into(),
+            M::OutsideMeter { date: day, number: a() }.into(),
+            M::SameDay(day, a()).into(),
+            M::Below { register: "1.8.0", date: day, value: 1, previous_date: day, previous: 2 }.into(),
+            M::Overlap(a(), a()).into(),
+        ];
+        for catalog in [
+            include_str!("../../../frontend/src/locales/de.json"),
+            include_str!("../../../frontend/src/locales/en.json"),
+        ] {
+            let catalog: Value = serde_json::from_str(catalog).unwrap();
+            for e in &errors {
+                let e = e.to_json();
+                let text = catalog["errors"][e["code"].as_str().unwrap()].as_str();
+                let text = text.unwrap_or_else(|| panic!("no text for {e}"));
+                // Every value a text asks for is there.
+                for name in text.split('{').skip(1).filter_map(|t| t.split('}').next()) {
+                    assert!(name == "message" || !e["args"][name].is_null(), "{name} of {e}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn hostile_params_never_panic() {
         let (_dir, mut s) = session();
         s.run("circuit.create", &json!({ "name": "a" })).unwrap();
@@ -249,7 +378,21 @@ mod tests {
             json!({ "1.8.0": i64::MAX }),
             json!({ "1.8.0": i64::MIN }),
         ];
-        let keys = ["name", "number", "installed", "date", "start", "end", "values", "ht", "removed", "confirm"];
+        let keys = [
+            "name",
+            "number",
+            "installed",
+            "date",
+            "start",
+            "end",
+            "values",
+            "ht",
+            "removed",
+            "confirm",
+            "language",
+            "accent",
+            "dark",
+        ];
         for c in commands() {
             for j in &junk {
                 let _ = s.run(c.id, j);

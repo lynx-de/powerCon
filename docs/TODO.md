@@ -20,6 +20,8 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
 | 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
 | 10 | **Small findings from the reviews of M1** | Backend | ☐ Open |
+| 11 | **Small findings from the reviews of M2** | Backend, Frontend | ☐ Open |
+| 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ☐ Open |
 
 ---
 
@@ -122,7 +124,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 
 **What happens.**
 
-- Read-only commands (`circuit.list`, `circuit.show`, `consumption.years`) take the write lock too (`Store::begin`), so they wait up to five seconds for another powerCon that is writing, then fail.
+- Read-only commands (`circuit.list`, `circuit.show`, `consumption.*`, and `reading.check`, which runs while a value is typed) take the write lock too (`Store::begin`), so they wait up to five seconds for another powerCon that is writing, then fail.
 - `Split::total` and the sums in `crates/model/src/consumption.rs` are plain `i64` additions. An overflow needs millions of meters in one circuit.
 - `circuit.show` shows stored data without `model::check`; in a database changed by hand, only the next change or evaluation reports the error.
 - Circuit names and meter numbers may occur twice. For meters that is wanted (roll-over), for circuits nobody decided it.
@@ -137,3 +139,31 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 **How it was found.** Code and security review of M1, by reading.
 
 **Blocked on:** nothing
+
+<a id="11"></a>
+## 11. Small findings from the reviews of M2 — ☐ Open
+
+**What happens.**
+
+- `Settings::save` (`crates/engine/src/settings.rs`) always uses `config.json.new` and follows a link of that name. When the window and the command line change settings at the same moment, one change can get lost.
+- A `config.json` above 64 KiB is reported as "EOF while parsing" instead of too large. It is not overwritten.
+- The look of the system was tried on Linux only. The Windows part of `src-tauri/src/appearance.rs` compiles, the macOS part could not be compiled on Linux.
+- `gsettings` is found through `PATH` (`src-tauri/src/appearance.rs`).
+- A broken `config.json` is reported only on the settings page, and the window offers no way to replace it.
+- The date picker covers the action button of the dialog behind it.
+- `frontend/src/mock.ts` ignores `confirm` and does not trim meter numbers, unlike the core.
+- `since_last` and `entries` are tested with an HT/NT meter only in one case each.
+- Ghost buttons get a frame from the `VBtn` default of the design system; `frontend/src/App.vue` takes it away, and the second focus frame inside text fields and the cut-off one in the drawer too. It also sets the text size of the items there. All of it belongs in the `rust-ui` skill.
+
+**How it was found.** Code and security review of M2, by reading.
+
+**Blocked on:** nothing
+
+<a id="12"></a>
+## 12. Texts of database errors may name connection data — ☐ Open
+
+**What happens.** `Error::to_json` gives the window the English message of `powercon_store::Error`. With a remote database (M4) it may hold host, user or more. Check before M4 that no password can get there.
+
+**How it was found.** Code review of M2, by reading.
+
+**Blocked on:** M4

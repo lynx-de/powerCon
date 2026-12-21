@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D10)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D11, D12)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -42,10 +42,19 @@ A new or corrected reading, and the end reading of a replaced meter, is compared
 
 A circuit recorded from November on has a first reading year of two winter months. Converted to 365 days, a heat pump would show far too much, and the next year would look like a big saving. The measured consumption stays visible. The rule is in `concept.md`, "How values are calculated".
 
+## D11 — The window translates errors, the core names them (2026-12-21)
+
+`Error::to_json` gives the window a code, the values that belong to it and the English message. The texts are in the catalogs below `errors`; a test in the engine checks that every code has one in every language. The command line keeps the English message. Translating in Rust would need a second set of catalogs.
+
+## D12 — Settings are a config file of the core (2026-12-21)
+
+`config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten. Accent and light/dark count only where the system names none.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | D11, D12 |
 | 2026-12-21 | minor | D10 |
 | 2026-12-21 | minor | D8, D9 |
 | 2026-12-21 | minor | D7 |

@@ -1,11 +1,18 @@
-use powercon_model::{Reading, Values, unusually_high};
+use powercon_model::{Meter, Reading, Values, since_last, unusually_high};
+use powercon_store::Tx;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use time::Date;
 
 use super::{params, stored};
 use crate::{CommandSpec, Error, Session};
 
+pub const CHECK: CommandSpec = CommandSpec {
+    id: "reading.check",
+    label: "Show what a reading would give, without entering it",
+    params: "meter: id; date: date; values: values (see meter.create)",
+    run: check,
+};
 pub const CREATE: CommandSpec = CommandSpec {
     id: "reading.create",
     label: "Enter a reading",
@@ -21,21 +28,35 @@ pub const CHANGE: CommandSpec = CommandSpec {
 pub const DELETE: CommandSpec =
     CommandSpec { id: "reading.delete", label: "Delete a reading", params: "reading: id", run: delete };
 
-fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Params {
-        meter: i64,
-        date: Date,
-        values: Values,
-    }
-    let p: Params = params(p)?;
-    let mut tx = s.store()?.begin()?;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct New {
+    meter: i64,
+    date: Date,
+    values: Values,
+}
+
+/// The meters of the circuit with the new reading, not stored yet.
+fn with_new(tx: &mut Tx, p: &New) -> Result<Vec<Meter>, Error> {
     let circuit = tx.circuit_of_meter(p.meter)?;
     let mut meters = tx.meters(circuit)?;
     for m in meters.iter_mut().filter(|m| m.id == p.meter) {
         m.readings.push(Reading { id: 0, date: p.date, values: p.values });
     }
+    Ok(meters)
+}
+
+fn check(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    let p: New = params(p)?;
+    let meters = with_new(&mut s.store()?.begin()?, &p)?;
+    let high = unusually_high(&meters, p.meter, p.date)?;
+    Ok(json!({ "since_last": since_last(&meters, p.meter, p.date)?, "unusually_high": high }))
+}
+
+fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
+    let p: New = params(p)?;
+    let mut tx = s.store()?.begin()?;
+    let meters = with_new(&mut tx, &p)?;
     let high = unusually_high(&meters, p.meter, p.date)?;
     let id = tx.insert_reading(p.meter, p.date, p.values)?;
     tx.commit()?;

@@ -2371,10 +2371,12 @@ dependencies = [
 name = "powercon-shell"
 version = "26.52.0"
 dependencies = [
+ "gio",
  "powercon-engine",
  "serde_json",
  "tauri",
  "tauri-build",
+ "windows",
 ]
 
 [[package]]

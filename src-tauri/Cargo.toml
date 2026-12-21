@@ -17,3 +17,11 @@ powercon-engine = { workspace = true }
 serde_json = { workspace = true }
 # custom-protocol: the window always loads the built frontend (frontend/dist), also with cargo run.
 tauri = { version = "2", features = ["custom-protocol"] }
+
+# The desktop's accent colour and light/dark through the XDG desktop portal; gio is in Tauri's tree on Linux already.
+[target.'cfg(not(any(target_os = "windows", target_os = "macos")))'.dependencies]
+gio = "0.22"
+
+# The system's accent colour on Windows; the windows crate is in Tauri's tree there.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["UI", "UI_ViewManagement"] }

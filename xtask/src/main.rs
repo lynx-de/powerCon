@@ -92,6 +92,7 @@ fn cli() -> Result<(), String> {
         let out = Command::new(&exe)
             .args(*args)
             .env("POWERCON_DATA_DIR", &data)
+            .env("POWERCON_CONFIG_DIR", &data)
             .output()
             .map_err(|e| format!("{}: {e}", exe.display()))?;
         let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));

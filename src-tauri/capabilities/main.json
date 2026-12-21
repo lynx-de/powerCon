@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The main window: the app's commands.",
+  "description": "The main window: the app's commands and the system's look.",
   "windows": [
     "main"
   ],
   "permissions": [
-    "allow-run"
+    "allow-run",
+    "allow-appearance"
   ]
 }

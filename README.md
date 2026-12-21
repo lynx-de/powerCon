@@ -2,7 +2,7 @@
 
 Records electricity meter readings and shows what was used and what it cost, also when a meter is replaced. German and English, for Linux, macOS and Windows.
 
-In development: recording and the consumption per reading year work on the command line, the window is still empty. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
+In development: recording and the consumption per reading year work in the window and on the command line, prices and costs come next. See [ROADMAP.md](ROADMAP.md) for what comes next and [docs/concept.md](docs/concept.md) for what the app will do.
 
 ## Build
 
@@ -14,7 +14,7 @@ cargo run -p powercon                      # window
 cargo run -p powercon-cli -- commands      # command line
 ```
 
-Data lives in the system's folder for app data; `POWERCON_DATA_DIR` names another one.
+Data lives in the system's folder for app data; `POWERCON_DATA_DIR` names another one. Settings live in the system's folder for settings; `POWERCON_CONFIG_DIR` names another one.
 
 ## Develop
 

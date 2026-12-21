@@ -3,9 +3,11 @@ mod circuit;
 mod consumption;
 mod meter;
 mod reading;
+mod settings;
 
 use powercon_model::High;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use crate::{CommandSpec, Error};
@@ -23,10 +25,14 @@ pub fn commands() -> &'static [CommandSpec] {
         meter::CHANGE,
         meter::REPLACE,
         meter::DELETE,
+        reading::CHECK,
         reading::CREATE,
         reading::CHANGE,
         reading::DELETE,
         consumption::YEARS,
+        consumption::ENTRIES,
+        settings::SHOW,
+        settings::CHANGE,
     ]
 }
 
@@ -34,6 +40,11 @@ pub fn commands() -> &'static [CommandSpec] {
 fn params<T: DeserializeOwned>(params: &Value) -> Result<T, Error> {
     let params = if params.is_null() { json!({}) } else { params.clone() };
     serde_json::from_value(params).map_err(Error::Params)
+}
+
+/// Tells `null` from a missing field; with `#[serde(default, deserialize_with = "present")]`.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(d).map(Some)
 }
 
 /// The answer to stored values: the id, and the warning when they are unusually high.

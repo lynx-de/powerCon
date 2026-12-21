@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M1)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M2)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -18,11 +18,13 @@ A crate depends only on lower layers, and nothing below L3 uses Tauri or GTK. `c
 
 ## Commands
 
-Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `consumption.years`.
+Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `consumption.*`, `settings.*`.
 
 - Values are JSON objects by register, `{"1.8.0": Wh}` or `{"1.8.1": Wh, "1.8.2": Wh}`. They set the kind of a meter; there is no separate field for it. HT and NT are assigned when consumption is calculated, so swapping them needs no change to the readings.
 - A command that changes data loads the circuit, applies the change in memory, runs `model::check` over all its meters and readings, then writes. All of it is one transaction.
 - Deleting a circuit with meters or a meter with readings needs `"confirm": true`; without it the error names what goes with it.
+- `reading.check` answers what `reading.create` would, without storing: the window calls it while a value is typed.
+- `Error::to_json` is the error for the window: `{code, args, message}` (D11).
 
 ## Data
 
@@ -30,18 +32,24 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - Every access is a transaction that takes the write lock at once, so the window and the command line can share the file; one waits up to five seconds for the other.
 - Tables: `circuit`, `meter` (with start and end readings), `reading` (one per meter and day). Deleting cascades.
 
+- Settings are in `config.json` in `POWERCON_CONFIG_DIR` or else in `powercon` below the system's folder for settings (D12).
+
 ## Window
 
-- The shell has one Tauri command, `run`. It calls `Session::run` on a blocking thread, one command at a time. `build.rs` and `src-tauri/capabilities/main.json` allow only this command and no Tauri core API, for the window `main`. The CSP allows only the app's own files, inline styles (Vuetify) and the IPC.
+- The shell has two Tauri commands. `run` calls `Session::run` on a blocking thread, one command at a time. `appearance` reads font, accent colour and light/dark of the system (`src-tauri/src/appearance.rs`): on Linux from `kdeglobals` or `gsettings` and the XDG desktop portal, on Windows and macOS from the system. `build.rs` and `src-tauri/capabilities/main.json` allow only these two and no Tauri core API, for the window `main`. The CSP allows only the app's own files, inline styles (Vuetify) and the IPC.
 - The shell embeds `frontend/dist`, built by `cargo xtask frontend`.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
-- `frontend/src/i18n.ts` picks the first system language that has a catalog in `src/locales`, else English, and sets `<html lang>`.
+- `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.
+- `frontend/src/pages` has one component per page (circuit, "Ablesen", settings), `components` the dialogs and fields.
+- `frontend/src/format.ts` turns watt-hours, dates and errors into text and typed text back into whole watt-hours.
+- `frontend/src/i18n.ts` takes the language of the settings, else the first system language that has a catalog in `src/locales`, else English, and sets `<html lang>`.
+- `frontend/src/look.ts` gives the design system the look of the system; what the system does not name comes from the settings. It is read again when the window gets the focus.
 - `frontend/src/plugins` is the unchanged copy of the `rust-ui` design system.
-- Accent and font are still the design's own values; reading them from the system comes with M2.
 
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M2: window, settings, look of the system |
 | 2026-12-21 | minor | M1: model, storage, commands |
 | 2026-12-21 | new | Skeleton of M0 |

@@ -11,7 +11,9 @@
 mod consumption;
 mod meter;
 
-pub use consumption::{High, ReadingYear, ReadingYears, Split, reading_years, unusually_high};
+pub use consumption::{
+    Entry, EntryKind, High, ReadingYear, ReadingYears, Since, Split, entries, reading_years, since_last, unusually_high,
+};
 pub use meter::{HtRegister, MAX_WH, Meter, Reading, Removal, Values, check, clean_name};
 use time::Date;
 

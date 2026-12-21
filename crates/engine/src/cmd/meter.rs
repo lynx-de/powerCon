@@ -1,9 +1,9 @@
 use powercon_model::{HtRegister, Meter, Removal, Values, check, clean_name, unusually_high};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use time::Date;
 
-use super::{params, stored};
+use super::{params, present, stored};
 use crate::{CommandSpec, Error, Session};
 
 pub const CREATE: CommandSpec = CommandSpec {
@@ -62,11 +62,6 @@ fn create(s: &mut Session, p: &Value) -> Result<Value, Error> {
 fn new_meter(number: &str, ht: HtRegister, installed: Date, start: Values) -> Result<Meter, Error> {
     let number = clean_name(number)?.to_string();
     Ok(Meter { id: 0, number, ht, installed, start, removed: None, readings: Vec::new() })
-}
-
-/// Tells `null` from a missing field.
-fn present<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Option<Removal>>, D::Error> {
-    Option::deserialize(d).map(Some)
 }
 
 fn change(s: &mut Session, p: &Value) -> Result<Value, Error> {

@@ -163,6 +163,67 @@ pub fn reading_years(meters: &[Meter]) -> Result<ReadingYears, Error> {
     Ok(ReadingYears { years, open_since: is_open.then_some(from) })
 }
 
+/// Consumption up to one reading, since the one before it on the same meter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Since {
+    pub from: Date,
+    pub days: i64,
+    pub total: i64,
+    pub per_day: i64,
+}
+
+/// The consumption up to the reading of `meter` on `date`; none without such a reading.
+pub fn since_last(meters: &[Meter], meter: i64, date: Date) -> Result<Option<Since>, Error> {
+    Ok(intervals(meters)?.iter().find(|i| i.meter == meter && i.to == date).map(|i| {
+        let (days, total) = (i.days(), i.used.total());
+        Since { from: i.from, days, total, per_day: rounded(total.into(), days) }
+    }))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntryKind {
+    Start,
+    Reading,
+    End,
+}
+
+/// One line in the history of a circuit: the start or end of a meter, or a reading.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Entry {
+    pub kind: EntryKind,
+    pub meter: i64,
+    /// Only for a reading.
+    pub reading: Option<i64>,
+    pub date: Date,
+    pub values: Values,
+    /// Watt-hours since the entry before it on the same meter; none for a start.
+    pub used: Option<i64>,
+}
+
+/// Every start, reading and end of a circuit, meter by meter in the given order, each by date.
+pub fn entries(meters: &[Meter]) -> Result<Vec<Entry>, Error> {
+    let intervals = intervals(meters)?;
+    let mut out = Vec::new();
+    for m in meters {
+        let mut readings: Vec<_> = m.readings.iter().collect();
+        readings.sort_by_key(|r| r.date);
+        // As in `Meter::points`: start, readings by date, end; one interval up to each but the first.
+        let mut used = intervals.iter().filter(|i| i.meter == m.id).map(|i| i.used.total());
+        let mut add = |kind, reading, date, values, used| {
+            out.push(Entry { kind, meter: m.id, reading, date, values, used });
+        };
+        add(EntryKind::Start, None, m.installed, m.start, None);
+        for r in readings {
+            add(EntryKind::Reading, Some(r.id), r.date, r.values, used.next());
+        }
+        if let Some(r) = m.removed {
+            add(EntryKind::End, None, r.date, r.values, used.next());
+        }
+    }
+    Ok(out)
+}
+
 /// Consumption per day far above what the circuit used before, in watt-hours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct High {
@@ -322,6 +383,31 @@ mod tests {
     fn the_largest_values_fit() {
         let m = meter(1, date!(1900 - 01 - 01), one(0), &[(date!(2199 - 12 - 31), one(crate::MAX_WH))]);
         assert_eq!(brief(&[m]), [(1900, 2199, 109_572, crate::MAX_WH)]);
+    }
+
+    #[test]
+    fn every_entry_has_the_consumption_since_the_one_before() {
+        let (start, day) = (date!(2026 - 01 - 01), date!(2026 - 01 - 11));
+        // Stored out of order.
+        let mut old = meter(1, start, two(5, 5), &[(date!(2026 - 02 - 01), two(30, 15)), (day, two(20, 10))]);
+        old.removed = Some(Removal { date: date!(2026 - 03 - 01), values: two(31, 15) });
+        let new = meter(2, date!(2026 - 03 - 01), one(100), &[]);
+        let meters = [old, new];
+        let got: Vec<_> = entries(&meters).unwrap().iter().map(|e| (e.kind, e.meter, e.date.day(), e.used)).collect();
+        use EntryKind::{End, Reading, Start};
+        assert_eq!(
+            got,
+            [
+                (Start, 1, 1, None),
+                (Reading, 1, 11, Some(20)),
+                (Reading, 1, 1, Some(15)),
+                (End, 1, 1, Some(1)),
+                (Start, 2, 1, None)
+            ]
+        );
+        let since = Since { from: start, days: 10, total: 20, per_day: 2 };
+        assert_eq!(since_last(&meters, 1, day).unwrap(), Some(since));
+        assert_eq!(since_last(&meters, 2, day).unwrap(), None);
     }
 
     #[test]

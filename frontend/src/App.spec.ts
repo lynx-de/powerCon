@@ -1,29 +1,176 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import App from './App.vue'
-import i18n, { type Locale } from './i18n'
+import { date, today } from './format'
+import i18n, { setLanguage } from './i18n'
+import { installMock, sample } from './mock'
 import vuetify from './plugins/vuetify'
 
-afterEach(clearMocks)
+// jsdom lacks these; Vuetify's menus and dialogs need them.
+vi.stubGlobal('ResizeObserver', class { observe () {} unobserve () {} disconnect () {} })
+vi.stubGlobal('visualViewport', new EventTarget())
 
-describe('App', () => {
-  it.each<[Locale, string]>([['de', 'Noch kein Stromkreis angelegt'], ['en', 'No circuit created yet']])('shows the empty window in %s with the version of the core', async (locale, text) => {
-    mockIPC((cmd, args) => (cmd === 'run' && (args as { id: string }).id === 'app.version' ? '1.2.3' : null))
-    i18n.global.locale.value = locale
-    const w = mount(App, { global: { plugins: [i18n, vuetify] } })
-    await flushPromises()
-    expect(w.text()).toContain(text)
-    expect(w.text()).toContain('Version 1.2.3')
-    w.unmount()
+enableAutoUnmount(afterEach)
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date(2026, 11, 21, 0, 30) }); vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE']) })
+afterEach(() => { clearMocks(); vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = '' })
+
+/** The whole page: dialogs and menus are outside the app's element. */
+const page = new DOMWrapper(document.body)
+const dialog = () => page.find('.v-dialog.v-overlay--active')
+const settle = async () => { await flushPromises(); await vi.advanceTimersByTimeAsync(400); await flushPromises() }
+async function start () {
+  setLanguage(null)
+  mount(App, { global: { plugins: [i18n, vuetify] }, attachTo: document.body })
+  await settle()
+}
+async function click (text: string, selector = 'button, .v-list-item') {
+  const el = page.findAll(selector).filter(b => b.text().includes(text) || b.attributes('aria-label')?.includes(text)).at(-1)
+  if (!el) throw new Error(`no "${text}" in: ${page.text()}`)
+  await el.trigger('click')
+  await settle()
+}
+async function type (label: string, value: string) {
+  const field = page.findAll('.v-text-field').filter(f => f.find('label').text().startsWith(label)).at(-1)
+  if (!field) throw new Error(`no field "${label}"`)
+  await field.find('input').setValue(value)
+  await settle()
+}
+const submit = async () => { await dialog().find('form').trigger('submit'); await settle() }
+
+describe('the window', () => {
+  it('starts empty, in the language of the system or of the settings', async () => {
+    installMock([])
+    await start()
+    expect(page.text()).toContain('Noch kein Stromkreis angelegt')
+    await click('Einstellungen')
+    await click('English')
+    expect(document.documentElement.lang).toBe('en')
+    expect(page.text()).toContain('Same as system')
+    await click('Same as system', '[aria-label="Language"] button')
+    expect(page.text()).toContain('Sprache')
   })
 
-  it('shows the error of a failed command', async () => {
-    mockIPC(() => { throw new Error('kaputt') })
-    i18n.global.locale.value = 'en'
-    const w = mount(App, { global: { plugins: [i18n, vuetify] } })
-    await flushPromises()
-    expect(w.find('[role="alert"]').text()).toContain('kaputt')
-    w.unmount()
+  it('shows why the data cannot be read', async () => {
+    mockIPC(() => { throw { code: 'storage', args: {}, message: 'disk full' } })
+    await start()
+    expect(page.find('[role="alert"]').text()).toContain('Die Daten sind nicht lesbar oder nicht speicherbar: disk full')
+    expect(page.text()).not.toContain('Noch kein Stromkreis angelegt')
+  })
+
+  it('creates a circuit with a meter, replaces the meter and deletes the circuit', async () => {
+    const data: ReturnType<typeof sample> = []
+    installMock(data)
+    await start()
+    await click('Stromkreis anlegen…')
+    await submit()
+    expect(page.text(), 'a name is needed').toContain('Bitte ausfüllen')
+    await type('Name', 'Wärmepumpe')
+    await submit()
+    await click('Zähler anlegen…')
+    await type('Zählernummer', 'A1')
+    await type('Eingebaut am', '31.12.2025')
+    await type('Anfangsstand', '1.000,5')
+    await submit()
+    expect(data[0]?.meters[0]).toMatchObject({ number: 'A1', installed: '2025-12-31', start: { '1.8.0': 1_000_500 }, removed: null })
+
+    await click('Zähler wechseln…')
+    await type('Endstand alt', '900')
+    await type('Neue Zählernummer', 'B2')
+    await type('Anfangsstand neu', '0')
+    await submit()
+    expect(dialog().text()).toContain('900 kWh am 21.12.2026 ist kleiner als 1.000,5 kWh am 31.12.2025')
+    await type('Endstand alt', '1.900')
+    await submit()
+    expect(data[0]?.meters.map(m => m.removed?.date)).toEqual(['2026-12-21', undefined])
+
+    await click('Mehr zum Stromkreis')
+    await click('Stromkreis löschen…')
+    expect(dialog().text()).toContain('2 Zähler und 0 Ablesungen')
+    await submit()
+    expect(data).toEqual([])
+  })
+
+  it('checks readings while typing and saves the good ones', async () => {
+    const data = sample()
+    installMock(data)
+    await start()
+    expect(page.text()).toContain('2025: 4.032 kWh')
+    await click('Ablesen')
+    expect(page.find<HTMLInputElement>('.day input').element.value, 'today, also after midnight').toBe(date(today()))
+    await type('1.8.0', '4.000')
+    expect(page.text()).toContain('ist kleiner als 4.900,5 kWh am 29.12.2025')
+    await type('1.8.1 HT', '3.100')
+    expect(page.text()).toContain('Bitte beide Werte eingeben')
+    await type('1.8.2 NT', '1.700')
+    expect(page.text()).toContain('2.400 kWh seit 31.12.2025')
+    await click('Einstellungen')
+    await click('Haushalt', '.v-list-item')
+    await click('Ablesen')
+    expect(page.find<HTMLInputElement>('[aria-label="Wallbox"] input').element.value, 'kept while looking elsewhere').toBe('4.000')
+    await click('1 Ablesung speichern')
+    await page.find('form').trigger('submit')
+    await settle()
+    expect(data[0]?.meters[1]?.readings.at(-1)).toMatchObject({ date: '2026-12-21', values: { '1.8.1': 3_100_000, '1.8.2': 1_700_000 } })
+    expect(data[1]?.meters[0]?.readings).toHaveLength(2)
+    expect(page.find<HTMLInputElement>('[aria-label="Wallbox"] input').element.value, 'the refused one stays').toBe('4.000')
+  })
+
+  it('corrects and deletes a reading and shows the reading years', async () => {
+    const data = sample()
+    installMock(data)
+    await start()
+    await click('Wallbox')
+    await click('Mehr zur Ablesung vom 29.12.2025')
+    await click('Korrigieren…')
+    await type('Zähler ISK', '4.800')
+    await submit()
+    expect(data[1]?.meters[0]?.readings[1]?.values).toEqual({ '1.8.0': 4_800_000 })
+    await click('Ablesejahre')
+    expect(page.text()).toContain('Seit 29.12.2025: noch keine Jahresablesung')
+    await click('Ablesungen', '.v-tab')
+    await click('Mehr zur Ablesung vom 29.12.2025')
+    await click('Löschen…')
+    await submit()
+    expect(data[1]?.meters[0]?.readings).toHaveLength(1)
+  })
+
+  it('adds a reading to a meter no longer in use, which splits its reading years', async () => {
+    const data = sample()
+    const old = data[0]!.meters[0]!
+    old.readings = []
+    installMock(data)
+    await start()
+    await click('Ablesejahre')
+    expect(page.findAll('tbody tr')).toHaveLength(1)
+    await click('Mehr zu Zähler EMH')
+    await click('Ablesung nachtragen…')
+    await type('Datum', '30.12.2024')
+    await type('Zähler EMH 4821 7730, 1.8.1', '43.300')
+    await type('Zähler EMH 4821 7730, 1.8.2', '33.400')
+    await submit()
+    expect(data[0]?.meters[0]?.readings).toMatchObject([{ date: '2024-12-30', values: { '1.8.1': 43_300_000, '1.8.2': 33_400_000 } }])
+    expect(page.findAll('tbody tr')).toHaveLength(2)
+  })
+
+  it('puts a removed meter back in use', async () => {
+    const data = sample()
+    data[0]?.meters.pop()
+    installMock(data)
+    await start()
+    await click('Mehr zu Zähler EMH')
+    await click('Bearbeiten…')
+    await dialog().find('.v-checkbox input').setValue(false)
+    await submit()
+    expect(data[0]?.meters[0]).toMatchObject({ number: 'EMH 4821 7730', removed: null })
+  })
+
+  it('offers only the look the system does not decide', async () => {
+    installMock([], { font: 'Cantarell', accent: '#3584e4', dark: true, css_accent: false })
+    await start()
+    await click('Einstellungen')
+    expect(page.text()).toContain('Schrift, Akzentfarbe und hell/dunkel kommen vom System.')
+    expect(page.text()).not.toContain('Orange')
+    expect(document.documentElement.dataset.theme).toBe('blue-dark')
   })
 })

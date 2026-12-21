@@ -1,10 +1,134 @@
-// Made-up answers for the Vite dev server and browser checks (no Tauri); nothing here is used inside the app.
+// Made-up answers for the Vite dev server, browser checks and tests (no Tauri); nothing here is used inside the app.
+// Keeps its data in memory and calculates just enough for the window: the rules are in crates/model.
 import { mockIPC } from '@tauri-apps/api/mocks'
+import type { Entry, Meter, Register, Settings, SystemLook, Values, Year } from './types'
 
-export function installMock () {
+const wh = (v: Values) => Object.values(v).reduce((a: number, b: number) => a + b, 0)
+const days = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000))
+const refuse = (code: string, args: object = {}) => { throw { code, args, message: code } }
+
+type Stored = { id: number, name: string, meters: Meter[] }
+export function sample (): Stored[] {
+  const one = (n: number): Values => ({ '1.8.0': n })
+  const two = (a: number, b: number): Values => ({ '1.8.1': a, '1.8.2': b })
+  return [
+    { id: 1, name: 'Haushalt', meters: [
+      { id: 1, number: 'EMH 4821 7730', ht: '1.8.1', installed: '2023-12-31', start: two(41_000_000, 32_000_000), removed: { date: '2025-05-19', values: two(44_211_400, 34_120_800) }, readings: [{ id: 1, date: '2024-12-30', values: two(43_300_000, 33_400_000) }] },
+      { id: 2, number: 'LOG 6605 1182', ht: '1.8.1', installed: '2025-05-19', start: two(0, 0), removed: null, readings: [{ id: 2, date: '2025-12-31', values: two(1_500_000, 900_000) }] },
+    ] },
+    { id: 2, name: 'Wallbox', meters: [
+      { id: 3, number: 'ISK 3302 9518', ht: '1.8.1', installed: '2024-01-11', start: one(1_986_200), removed: null, readings: [{ id: 3, date: '2024-12-28', values: one(3_300_000) }, { id: 4, date: '2025-12-29', values: one(4_900_500) }] },
+    ] },
+  ]
+}
+
+const entries = (meters: Meter[]): Entry[] => meters.flatMap(m => {
+  const points: Omit<Entry, 'used'>[] = [
+    { kind: 'start', meter: m.id, reading: null, date: m.installed, values: m.start },
+    ...m.readings.map(r => ({ kind: 'reading' as const, meter: m.id, reading: r.id, date: r.date, values: r.values })),
+    ...(m.removed ? [{ kind: 'end' as const, meter: m.id, reading: null, ...m.removed }] : []),
+  ]
+  return points.map((p, i) => ({ ...p, used: i ? wh(p.values) - wh(points[i - 1]!.values) : null }))
+})
+/** Simplified: every reading in December is an annual one. */
+function years (meters: Meter[]) {
+  const all = entries(meters)
+  let from = all[0]?.date ?? ''
+  let total = 0
+  const out: Year[] = []
+  for (const e of all) {
+    total += e.used ?? 0
+    if (e.date.slice(5, 7) !== '12' || e.date === from) continue
+    const n = days(from, e.date)
+    const year = Number(e.date.slice(0, 4))
+    out.push({ first_year: year, year, from, to: e.date, days: n, total, per_day: Math.round(total / n), per_365_days: n < 304 ? null : Math.round(total * 365 / n) })
+    from = e.date
+    total = 0
+  }
+  return { years: out, open_since: meters.some(m => !m.removed) ? from : null }
+}
+function check (meters: Meter[]) {
+  if (meters.filter(m => !m.removed).length > 1) refuse('overlap', { a: meters[0]!.number, b: meters[1]!.number })
+  for (const m of meters) {
+    m.readings.sort((a, b) => a.date.localeCompare(b.date))
+    const all = entries([m])
+    all.forEach((e, i) => {
+      const before = all[i - 1]
+      if (!before) return
+      if (e.date < before.date) refuse('outside_meter', { date: e.date, number: m.number })
+      if (e.date === before.date && e.kind === before.kind) refuse('same_day', { date: e.date, number: m.number })
+      for (const [r, v] of Object.entries(e.values)) {
+        const previous = (before.values as Record<string, number>)[r as Register]
+        if (previous === undefined) refuse('kind', { date: e.date, number: m.number })
+        else if (v < previous) refuse('below', { register: r, date: e.date, value: v, previous_date: before.date, previous })
+      }
+    })
+  }
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the params of every command */
+export function installMock (circuits: Stored[] = sample(), look: SystemLook | null = { font: null, accent: null, dark: null, css_accent: false }) {
+  let next = 100
+  let settings: Settings = { language: null, accent: null, dark: null }
+  const circuit = (id: number) => circuits.find(c => c.id === id) ?? refuse('not_found') as never
+  const ofMeter = (id: number) => circuits.find(c => c.meters.some(m => m.id === id)) ?? refuse('not_found') as never
+  const ofReading = (id: number) => circuits.flatMap(c => c.meters).find(m => m.readings.some(r => r.id === id)) ?? refuse('not_found') as never
+  /** Changes a copy; it counts when it passes the check. */
+  const change = (c: Stored, edit: (meters: Meter[]) => void, dry = false) => {
+    const meters = structuredClone(JSON.parse(JSON.stringify(c.meters)) as Meter[])
+    edit(meters)
+    check(meters)
+    meters.sort((a, b) => a.installed.localeCompare(b.installed))
+    if (!dry) c.meters = meters
+    return meters
+  }
+  const since = (meters: Meter[], meter: number, date: string) => {
+    const all = entries(meters.filter(m => m.id === meter))
+    const at = all.findIndex(e => e.date === date && e.kind !== 'start')
+    const [e, from] = [all[at], all[at - 1]]
+    if (!e || !from) return { since_last: null, unusually_high: null }
+    const n = days(from.date, date)
+    const per_day = Math.round((e.used ?? 0) / n)
+    return { since_last: { from: from.date, days: n, total: e.used, per_day }, unusually_high: per_day > 40_000 ? { per_day, usual_per_day: 6_000 } : null }
+  }
+  const add = (p: any, id: number) => (ms: Meter[]) => { ms.find(m => m.id === p.meter)?.readings.push({ id, date: p.date, values: p.values }) }
+  const commands: Record<string, (p: any) => unknown> = {
+    'app.version': () => '0.0.0',
+    'circuit.list': () => circuits.map(({ id, name }) => ({ id, name })),
+    'circuit.show': p => circuit(p.circuit),
+    'circuit.create': p => { circuits.push({ id: ++next, name: p.name.trim(), meters: [] }); return { id: next } },
+    'circuit.rename': p => { circuit(p.circuit).name = p.name.trim(); return null },
+    'circuit.delete': p => { circuits.splice(circuits.indexOf(circuit(p.circuit)), 1); return null },
+    'meter.create': p => { change(circuit(p.circuit), ms => ms.push({ id: ++next, number: p.number, ht: p.ht, installed: p.installed, start: p.start, removed: p.removed, readings: [] })); return { id: next } },
+    'meter.change': ({ meter, ...p }) => { change(ofMeter(meter), ms => Object.assign(ms.find(m => m.id === meter)!, p)); return null },
+    'meter.replace': p => {
+      const old = circuit(p.circuit).meters.find(m => !m.removed)!
+      const meters = change(circuit(p.circuit), ms => {
+        ms.find(m => m.id === old.id)!.removed = { date: p.date, values: p.end }
+        ms.push({ id: ++next, number: p.number, ht: p.ht, installed: p.date, start: p.start, removed: null, readings: [] })
+      })
+      return { id: next, unusually_high: since(meters, old.id, p.date).unusually_high }
+    },
+    'meter.delete': p => { change(ofMeter(p.meter), ms => ms.splice(ms.findIndex(m => m.id === p.meter), 1)); return null },
+    'reading.check': p => since(change(ofMeter(p.meter), add(p, 0), true), p.meter, p.date),
+    'reading.create': p => ({ id: ++next, unusually_high: since(change(ofMeter(p.meter), add(p, next)), p.meter, p.date).unusually_high }),
+    'reading.change': p => {
+      const meter = ofReading(p.reading).id
+      const meters = change(ofMeter(meter), ms => Object.assign(ms.flatMap(m => m.readings).find(r => r.id === p.reading)!, { date: p.date, values: p.values }))
+      return { id: p.reading, unusually_high: since(meters, meter, p.date).unusually_high }
+    },
+    'reading.delete': p => { change(ofMeter(ofReading(p.reading).id), ms => { for (const m of ms) m.readings = m.readings.filter(r => r.id !== p.reading) }); return null },
+    'consumption.years': p => years(circuit(p.circuit).meters),
+    'consumption.entries': p => entries(circuit(p.circuit).meters),
+    'settings.show': () => settings,
+    'settings.change': p => (settings = { ...settings, ...p }),
+  }
   mockIPC((cmd, args) => {
-    const id = (args as { id?: string } | undefined)?.id
-    if (cmd === 'run' && id === 'app.version') return '0.0.0'
-    throw new Error(`no mock for ${cmd} ${id ?? ''}`)
+    if (cmd === 'appearance') return look
+    const { id, params } = args as { id: string, params: any }
+    const command = commands[id]
+    if (cmd !== 'run' || !command) throw new Error(`no mock for ${cmd} ${id}`)
+    // As the real one: a copy, never the mock's own objects.
+    return JSON.parse(JSON.stringify(command(params))) as unknown
   })
 }

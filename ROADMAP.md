@@ -1,10 +1,10 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M1 done)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M2 done)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M2
+**Next:** M3
 
 ## M0: Repo skeleton
 
@@ -28,12 +28,12 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 ## M2: Window for recording
 
-- [ ] Frame of draft B: circuits on the left, chosen circuit on the right
-- [ ] Create, rename and delete circuits and meters
-- [ ] "Zähler wechseln…" with end and start readings
-- [ ] "Ablesen": all active meters on one page with the check while typing
-- [ ] Meter timeline and the "Ablesungen" tab with correcting and deleting
-- [ ] Settings with the language; font, accent and light/dark from the system
+- [x] Frame of draft B: circuits on the left, chosen circuit on the right
+- [x] Create, rename and delete circuits and meters
+- [x] "Zähler wechseln…" with end and start readings
+- [x] "Ablesen": all active meters on one page with the check while typing
+- [x] Meter timeline and the "Ablesungen" tab with correcting and deleting; reading years as a plain table
+- [x] Settings with the language; font, accent and light/dark from the system
 
 **Done when:** everything from M1 can be done in the window, in German and English. From here the app is usable for recording.
 
@@ -75,6 +75,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-21 | M2: window for circuits, meters and readings, settings, look of the system |
 | 2026-12-21 | M1: circuits, meters, readings and reading years on the command line, stored in SQLite |
 | 2026-12-21 | M0: workspace, empty window in German and English, command line, `cargo xtask ci` |
 | 2026-12-21 | Concept, layout and roadmap |
@@ -83,6 +84,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-21 | minor | M2 done |
 | 2026-12-21 | minor | M1 done |
 | 2026-12-21 | minor | Reading years instead of months (D7) |
 | 2026-12-21 | minor | M0 done |
