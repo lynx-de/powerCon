@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (one window per data folder)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (release notes)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -20,7 +20,7 @@ A crate depends only on lower layers, and nothing below L3 uses Tauri or GTK. `c
 
 ## Commands
 
-Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.version`, `circuit.*`, `meter.*`, `reading.*`, `price.*`, `consumption.*`, `settings.*`, `storage.*`.
+Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the command line call it by id through `Session::run`, which turns an escaped panic into an error. `powercon-cli commands` lists them with their params: `app.*`, `circuit.*`, `meter.*`, `reading.*`, `price.*`, `consumption.*`, `settings.*`, `storage.*`.
 
 - Values are JSON objects by register, `{"1.8.0": Wh}` or `{"1.8.1": Wh, "1.8.2": Wh}`. They set the kind of a meter; there is no separate field for it. HT and NT are assigned when consumption is calculated, so swapping them needs no change to the readings.
 - A command that changes data loads the circuit, applies the change in memory, runs `model::check` over all its meters and readings, then writes. All of it is one transaction.
@@ -54,6 +54,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - `packaging/linux/build-appimage.sh` makes the AppImage from the release binary (D29). `keep_to_self` (`src-tauri/src/inherit.rs`) keeps its runtime's pipe from child processes.
 - One window per data folder (D28, `src-tauri/src/single.rs`): a second start asks the first to come forward and ends with code 0.
 - The shell embeds `frontend/dist`, built by `cargo xtask frontend`. A window built without it exits with a message.
+- `CHANGELOG.md` is compiled into the engine (`crates/engine/src/changelog.rs`); `app.releaseNotes` gives it to the version entry and the About window (`AboutDialog.vue`) without touching the data. A release without a section there fails the tests.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
 - `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.
 - `frontend/src/pages` has one component per page (circuit, "Ablesen", settings), `components` the dialogs and fields.
@@ -66,9 +67,11 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | Release notes and About window |
 | 2026-12-22 | minor | One window per data folder (D28) |
 | 2026-12-22 | minor | Database servers: rights, lost commit, limits, environment |
 | 2026-12-21 | minor | Reading without the write lock, file permissions, caps, no password in arguments |
+| 2026-12-22 | minor | Release notes and About window |
 | 2026-12-21 | minor | M4: database servers |
 | 2026-12-21 | minor | M3: prices, cost, totals |
 | 2026-12-21 | minor | M2: window, settings, look of the system |

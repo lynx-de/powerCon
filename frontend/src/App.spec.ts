@@ -51,6 +51,34 @@ describe('the window', () => {
     expect(page.text()).toContain('Sprache')
   })
 
+  it('shows the installed version and what it brought, older ones on request', async () => {
+    installMock([])
+    await start()
+    await click('Version 26.53.01')
+    expect(dialog().text()).toContain('Installierte Version: 26.53.01')
+    expect(dialog().text()).toContain('Behoben')
+    expect(dialog().find('strong').text()).toBe('Menu:')
+    expect(dialog().find('code').text()).toBe('run <id> -')
+    expect(dialog().find('li b').exists()).toBe(false)
+    expect(dialog().text()).not.toContain('The first release.')
+    await click('Ältere Versionen')
+    expect(dialog().text()).toContain('The first release.')
+  })
+
+  it('has the release notes also when the data cannot be read', async () => {
+    mockIPC((cmd, args) => {
+      const { id } = (args ?? {}) as { id?: string }
+      if (cmd === 'appearance') return null
+      if (id === 'settings.show') return { language: 'en', accent: null, dark: null, server: null }
+      if (id === 'app.releaseNotes') return [{ version: '26.53.01', date: '2026-12-28', running: true, sections: [] }]
+      throw { code: 'newer', args: {}, message: 'newer' }
+    })
+    await start()
+    await click('Version 26.53.01')
+    expect(dialog().text()).toContain('Installed version: 26.53.01')
+    expect(dialog().text()).not.toContain('Older versions')
+  })
+
   it('offers to replace settings that cannot be read', async () => {
     let broken = true
     mockIPC((cmd, args) => {

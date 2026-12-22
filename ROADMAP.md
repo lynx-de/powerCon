@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (M6: Windows and macOS)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (version entry and release notes)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -59,7 +59,7 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 ## M5: First release for Linux
 
 - [x] Icon, single instance
-- [ ] Version entry in the menu and dialog with the release notes, also the About window (D26)
+- [x] Version entry in the menu and dialog with the release notes, also the About window (D26)
 - [x] Package for Linux (AppImage)
 - [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27)
 - [ ] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
@@ -95,6 +95,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-22 | M5: version entry in the menu and dialog with the release notes |
 | 2026-12-21 | M4: PostgreSQL, MySQL and MariaDB with TLS and the password in the keychain, `cargo xtask databases` |
 | 2026-12-21 | M3: price periods, cost per reading year, history chart, all circuits together |
 | 2026-12-21 | M2: window for circuits, meters and readings, settings, look of the system |
@@ -106,6 +107,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | M5: version entry and release notes done |
 | 2026-12-22 | minor | Packages for Windows and macOS moved from M5 to the new M6 |
 | 2026-12-22 | minor | M5: update in the app split into steps, concept in `docs/updater.md` |
 | 2026-12-22 | patch | Manual checks on Windows and macOS postponed |

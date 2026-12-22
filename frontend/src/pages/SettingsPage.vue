@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The language, and the look where the system does not decide it.
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { run } from '../api'
 import { errorText } from '../format'
 import { offered } from '../look'
 import StorageCard from '../components/StorageCard.vue'
@@ -17,8 +16,6 @@ const dark = computed(() => (s.settings.dark === null ? 'system' : s.settings.da
 const setLanguage = (v: string) => props.store.changeSettings({ language: v === 'system' ? null : v as Settings['language'] })
 const setAccent = (v: Settings['accent']) => props.store.changeSettings({ accent: v })
 const setDark = (v: string) => props.store.changeSettings({ dark: v === 'system' ? null : v === 'dark' })
-const version = ref('')
-onMounted(async () => { version.value = await run<string>('app.version').catch(() => '') })
 </script>
 
 <template>
@@ -53,7 +50,6 @@ onMounted(async () => { version.value = await run<string>('app.version').catch((
       <p class="text-caption text-muted note">{{ t(can.accent || can.dark ? 'settings.partly' : 'settings.fromSystem') }}</p>
     </v-card>
     <StorageCard :store="store" />
-    <p v-if="version" class="text-caption text-muted">{{ t('version', { version }) }}</p>
   </div>
 </template>
 

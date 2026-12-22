@@ -18,6 +18,7 @@ use crate::{CommandSpec, Error};
 pub fn commands() -> &'static [CommandSpec] {
     &[
         app::VERSION,
+        app::RELEASE_NOTES,
         circuit::LIST,
         circuit::SHOW,
         circuit::CREATE,

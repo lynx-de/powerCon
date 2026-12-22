@@ -9,6 +9,7 @@
     clippy::unreachable
 )]
 
+mod changelog;
 mod cmd;
 mod keychain;
 mod settings;
@@ -272,6 +273,8 @@ mod tests {
     fn version_and_unknown_commands() {
         let (dir, s) = session();
         assert_eq!(s.run("app.version", &Value::Null).unwrap(), env!("CARGO_PKG_VERSION"));
+        let notes = s.run("app.releaseNotes", &Value::Null).unwrap();
+        assert!(notes.as_array().unwrap().iter().any(|v| v["running"] == true));
         assert!(matches!(s.run("nope", &Value::Null), Err(Error::UnknownCommand(_))));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "the version needs no database");
     }

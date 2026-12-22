@@ -1,10 +1,17 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::CommandSpec;
+use crate::{CommandSpec, changelog};
 
 pub const VERSION: CommandSpec = CommandSpec {
     id: "app.version",
     label: "Show the version",
     params: "",
     run: |_, _| Ok(Value::from(env!("CARGO_PKG_VERSION"))),
+};
+
+pub const RELEASE_NOTES: CommandSpec = CommandSpec {
+    id: "app.releaseNotes",
+    label: "Show what each version brought",
+    params: "",
+    run: |_, _| Ok(json!(changelog::versions())),
 };

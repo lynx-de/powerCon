@@ -147,6 +147,10 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
   const add = (p: any, id: number) => (ms: Meter[]) => { ms.find(m => m.id === p.meter)?.readings.push({ id, date: p.date, values: p.values }) }
   const commands: Record<string, (p: any) => unknown> = {
     'app.version': () => '0.0.0',
+    'app.releaseNotes': () => [
+      { version: '26.53.01', date: '2026-12-28', running: true, sections: [{ title: 'Fixed', items: ['**Menu:** `run <id> -` stays text, <b>also this</b>.', ...Array.from({ length: 24 }, (_, i) => `Made-up note ${i + 1}, long enough that the dialog has to scroll in a small window.`)] }] },
+      { version: '26.52.01', date: '2026-12-21', running: false, sections: [{ title: 'New', items: ['The first release.'] }] },
+    ],
     'circuit.list': () => circuits.map(({ id, name }) => ({ id, name })),
     'circuit.show': p => circuit(p.circuit),
     'price.list': p => circuit(p.circuit).prices ?? [],

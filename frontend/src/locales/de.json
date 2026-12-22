@@ -143,6 +143,19 @@
     "en": "English"
   },
   "version": "Version {version}",
+  "about": {
+    "installed": "Installierte Version: {version}",
+    "newIn": "Neu in {version}",
+    "older": "Ältere Versionen",
+    "close": "Schließen",
+    "sections": {
+      "New": "Neu",
+      "Improved": "Verbessert",
+      "Changed": "Geändert",
+      "Fixed": "Behoben",
+      "Removed": "Entfernt"
+    }
+  },
   "errors": {
     "name": "Der Name eines Stromkreises braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
     "number": "Eine Zählernummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",

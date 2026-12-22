@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 import { appearance, run, toAppError } from './api'
 import { setLanguage } from './i18n'
 import { applyLook } from './look'
-import type { AppError, Circuit, Entry, High, Meter, Price, Server, Settings, SystemLook, TotalYear, Years } from './types'
+import type { AppError, Circuit, Entry, High, Meter, Price, Release, Server, Settings, SystemLook, TotalYear, Years } from './types'
 
 export type Page = 'circuit' | 'read' | 'all' | 'prices' | 'settings'
 
@@ -22,6 +22,8 @@ export const createStore = () => {
     /** Why `config.json` cannot be read; it can be replaced. */
     broken: null as AppError | null,
     system: null as SystemLook | null,
+    /** Every released version with what it brought, newest first. */
+    releases: [] as Release[],
     /** A new storage is connecting; until then everything goes to the old one. */
     switching: null as { server: Server | null } | null,
     /** Why the last change of the storage failed, and where it was to go. Never the password. */
@@ -129,6 +131,8 @@ export const createStore = () => {
     await load()
     return true
   }
+  /** Needs no database, so it also works when the data cannot be read. */
+  async function loadReleases () { s.releases = await run<Release[] | null>('app.releaseNotes').catch(() => null) ?? [] }
   /** The desktop may change its look while the window runs. */
   async function readLook () {
     s.system = await appearance().catch(() => null)
@@ -142,6 +146,6 @@ export const createStore = () => {
     s.chosen = chosen
   }
 
-  return { s, load, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, readLook, open }
+  return { s, load, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, loadReleases, readLook, open }
 }
 export type Store = ReturnType<typeof createStore>

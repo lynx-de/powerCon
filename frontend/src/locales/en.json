@@ -143,6 +143,19 @@
     "en": "English"
   },
   "version": "Version {version}",
+  "about": {
+    "installed": "Installed version: {version}",
+    "newIn": "New in {version}",
+    "older": "Older versions",
+    "close": "Close",
+    "sections": {
+      "New": "New",
+      "Improved": "Improved",
+      "Changed": "Changed",
+      "Fixed": "Fixed",
+      "Removed": "Removed"
+    }
+  },
   "errors": {
     "name": "A circuit name needs 1 to 100 characters and no control characters.",
     "number": "A meter number needs 1 to 100 characters and no control characters.",

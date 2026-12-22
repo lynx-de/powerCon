@@ -2,7 +2,8 @@
 // The frame of draft B: the circuits on the left, the chosen one on the right.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { mdiChartPie, mdiCog, mdiCurrencyEur, mdiLightningBolt, mdiPlus } from '@mdi/js'
+import { mdiChartPie, mdiCog, mdiCurrencyEur, mdiInformationOutline, mdiLightningBolt, mdiPlus } from '@mdi/js'
+import AboutDialog from './components/AboutDialog.vue'
 import CircuitDialog from './components/CircuitDialog.vue'
 import { errorText, euro, kwh } from './format'
 import AllPage from './pages/AllPage.vue'
@@ -20,6 +21,8 @@ const s = store.s
 const chosen = computed(() => s.circuits.find(c => c.id === s.chosen))
 const isCreating = ref(false)
 const dialog = ref(0)
+const isAbout = ref(false)
+const version = computed(() => s.releases.find(r => r.running)?.version ?? '')
 function create () { dialog.value++; isCreating.value = true }
 
 function lastYear (c: Circuit) {
@@ -32,6 +35,7 @@ onMounted(() => {
   void store.loadSettings()
   void store.readLook()
   void store.load()
+  void store.loadReleases()
   window.addEventListener('focus', store.readLook)
 })
 onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
@@ -55,6 +59,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
           <v-list-item :active="s.page === 'all'" :prepend-icon="mdiChartPie" :title="t('all.title')" @click="store.open('all')" />
           <v-list-item :active="s.page === 'prices'" :prepend-icon="mdiCurrencyEur" :title="t('price.title')" @click="store.open('prices')" />
           <v-list-item :active="s.page === 'settings'" :prepend-icon="mdiCog" :title="t('nav.settings')" @click="store.open('settings')" />
+          <v-list-item :prepend-icon="mdiInformationOutline" :title="t('version', { version })" @click="isAbout = true" />
         </v-list>
       </template>
     </v-navigation-drawer>
@@ -83,6 +88,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
         </div>
       </template>
     </v-main>
+    <AboutDialog v-model="isAbout" :releases="s.releases" />
     <CircuitDialog v-if="dialog" :key="dialog" v-model="isCreating" :store="store" />
     <v-snackbar v-if="s.toast" :key="s.toast.id" :model-value="true" @update:model-value="s.toast = null">{{ s.toast.text }}</v-snackbar>
   </v-app>
