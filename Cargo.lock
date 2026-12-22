@@ -2935,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "powercon"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "powercon-engine",
  "powercon-shell",
@@ -2943,7 +2943,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-cli"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "powercon-engine",
  "serde_json",
@@ -2951,7 +2951,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-engine"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "dirs",
  "keyring",
@@ -2966,7 +2966,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-model"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2976,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-shell"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "gio",
  "gtk",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-store"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "futures-util",
  "powercon-model",
@@ -3005,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "powercon-update"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "minisign-verify",
  "rustls",
@@ -5641,7 +5641,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "26.52.1"
+version = "26.52.2"
 dependencies = [
  "serde_json",
  "toml",

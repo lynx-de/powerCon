@@ -2,7 +2,7 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
-## Unreleased
+## 26.52.02 — 2026-12-22
 
 ### New
 - powerCon has its own icon.
