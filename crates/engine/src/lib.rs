@@ -13,7 +13,7 @@ mod cmd;
 mod keychain;
 mod settings;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -175,6 +175,11 @@ impl Session {
             connecting: Mutex::default(),
             keychain: Keychain::default(),
         }
+    }
+
+    /// Where the local data is; the window locks it (D28).
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
     }
 
     /// The data, for one command at a time. A panic leaves it usable: its transaction was rolled back.

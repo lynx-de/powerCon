@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (database servers: rights, lost commit, limits)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (one window per data folder)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -51,6 +51,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 ## Window
 
 - The shell has two Tauri commands. `run` calls `Session::run` on a blocking thread. Commands run at the same time; only those that need the data wait for each other, and so do `storage.check` and `storage.change` (D23). `appearance` reads font, accent colour and light/dark of the system (`src-tauri/src/appearance.rs`): on Linux from `kdeglobals` or `gsettings` and the XDG desktop portal, on Windows and macOS from the system. `build.rs` and `src-tauri/capabilities/main.json` allow only these two and no Tauri core API, for the window `main`. The CSP allows only the app's own files, inline styles (Vuetify) and the IPC.
+- One window per data folder (D28, `src-tauri/src/single.rs`): a second start asks the first to come forward and ends with code 0.
 - The shell embeds `frontend/dist`, built by `cargo xtask frontend`. A window built without it exits with a message.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
 - `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.
@@ -64,6 +65,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | One window per data folder (D28) |
 | 2026-12-22 | minor | Database servers: rights, lost commit, limits, environment |
 | 2026-12-21 | minor | Reading without the write lock, file permissions, caps, no password in arguments |
 | 2026-12-21 | minor | M4: database servers |

@@ -2935,10 +2935,12 @@ name = "powercon-shell"
 version = "26.52.1"
 dependencies = [
  "gio",
+ "gtk",
  "powercon-engine",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
  "windows",
 ]
 

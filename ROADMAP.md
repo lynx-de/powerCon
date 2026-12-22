@@ -58,7 +58,7 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 ## M5: First release for Linux
 
-- [ ] Icon, single instance
+- [x] Icon, single instance
 - [ ] Version entry in the menu and dialog with the release notes, also the About window (D26)
 - [ ] Package for Linux (AppImage)
 - [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27)

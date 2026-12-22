@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D25 to D27)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D28)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -110,10 +110,15 @@ It shows the installed version, the running search and an update that was found,
 
 The release pipeline signs with `minisign`, the app holds the public key. This does not help when somebody takes over the GitHub account; the owner relies on two-factor login there. A key only on the owner's computer was the safer alternative, but needs a step by hand for every release. Signing for Windows and macOS is decided when those packages are built.
 
+## D28 — One window per data folder, by a lock file (2026-12-22)
+
+The window holds `window.lock` in the data folder; a second start writes its activation token into `raise` there, which the window reads four times a second, and leaves. `tauri-plugin-single-instance` goes by the app's identifier by default, so a run on scratch data would reach the user's real window, and on Linux it hands the first instance only arguments and working folder, not the token. On Wayland the running window uses that token to come forward, so what was typed in it stays.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | D28: one window per data folder |
 | 2026-12-22 | minor | D25: update from GitHub Releases; D26: version entry in the menu; D27: signed updates |
 | 2026-12-22 | minor | D20: the password of a server no longer used stays; D24: circuit names are unique |
 | 2026-12-22 | minor | D23: no readings saved during a change of storage, no change while saving |

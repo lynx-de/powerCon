@@ -10,11 +10,15 @@
 )]
 
 mod appearance;
+mod single;
 
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use powercon_engine::Session;
 use serde_json::Value;
+use tauri::Manager;
 
 type Shared = Arc<Session>;
 
@@ -45,14 +49,65 @@ mod ipc {
     }
 }
 
-/// Opens the window; returns when it is closed.
+/// Brings the window to the front. On Wayland only the token of the click that started the second powerCon allows
+/// that; without one the desktop only marks the window.
+fn raise(app: &tauri::AppHandle, token: &str) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    // Each may be refused by the desktop; there is nothing to do then.
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    // tao's `set_focus` skips a window that is still minimized; GTK's `present` does not.
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    if let Ok(gtk) = window.gtk_window() {
+        use gtk::prelude::GtkWindowExt;
+        if !token.is_empty() {
+            gtk.set_startup_id(token);
+        }
+        gtk.present();
+    }
+    // With a token the window comes forward; a mark on it would only stay.
+    if token.is_empty() {
+        let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
+    }
+}
+
+/// Answers the requests of later starts while the window is open.
+fn watch(app: tauri::AppHandle, dir: PathBuf) {
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(250));
+            if let Some(token) = single::take(&dir) {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || raise(&handle, &token));
+            }
+        }
+    });
+}
+
+/// Opens the window; returns when it is closed, or at once when a window on the same data is open already.
 pub fn run_app(session: Session) -> Result<(), String> {
     let context = tauri::generate_context!();
     // `build.rs` creates an empty `frontend/dist`, so a build can embed nothing and would show a blank window.
     if context.assets().get(&"index.html".into()).is_none() {
         return Err("the frontend is not built into this program; run `cargo xtask frontend` and build again".into());
     }
+    let dir = session.data_dir().to_path_buf();
+    let token = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"].iter().find_map(|v| std::env::var(v).ok());
+    let _lock = match single::acquire(&dir, &token.unwrap_or_default()) {
+        Ok(Some(lock)) => Some(lock),
+        Ok(None) => return Ok(()),
+        // A folder that cannot be locked must not keep the window shut; the commands report what is wrong with it.
+        Err(e) => {
+            eprintln!("powercon: cannot lock {}: {e}", dir.display());
+            None
+        }
+    };
     tauri::Builder::default()
+        .setup(move |app| {
+            watch(app.handle().clone(), dir);
+            Ok(())
+        })
         .manage(Shared::new(session))
         .invoke_handler(tauri::generate_handler![ipc::run, ipc::appearance])
         .run(context)

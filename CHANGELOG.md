@@ -4,6 +4,10 @@ Versions are tags (`YY.WW.NN`) on main.
 
 ## Unreleased
 
+### New
+- powerCon has its own icon.
+- Starting powerCon again brings the open window to the front instead of opening a second one.
+
 ### Fixed
 - A database server that is slow or does not answer no longer holds up the settings and the connection check.
 - Showing data no longer waits for another powerCon that is saving.

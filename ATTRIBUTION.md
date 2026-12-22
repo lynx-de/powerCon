@@ -8,5 +8,5 @@ Every asset file (images, icons, fonts, sounds) has a row here; `cargo xtask ass
 | `frontend/src/plugins/fonts/NotoSans-Medium.ttf` | The Noto Project Authors | Noto Sans (github.com/notofonts), from the design system "rust-ui"; licence text in `frontend/src/plugins/fonts/OFL.txt` | SIL Open Font License 1.1 |
 | `frontend/src/plugins/fonts/NotoSans-Regular.ttf` | The Noto Project Authors | Noto Sans (github.com/notofonts), from the design system "rust-ui"; licence text in `frontend/src/plugins/fonts/OFL.txt` | SIL Open Font License 1.1 |
 | `frontend/src/plugins/fonts/NotoSans-SemiBold.ttf` | The Noto Project Authors | Noto Sans (github.com/notofonts), from the design system "rust-ui"; licence text in `frontend/src/plugins/fonts/OFL.txt` | SIL Open Font License 1.1 |
-| `src-tauri/icons/icon.png` | powerCon | own placeholder (a plain blue square) until M5 | same as the code |
-| `src-tauri/icons/icon.ico` | powerCon | the same placeholder for Windows | same as the code |
+| `src-tauri/icons/icon.png` | powerCon | own drawing, made by `src-tauri/icons/draw-icon.sh` | same as the code |
+| `src-tauri/icons/icon.ico` | powerCon | the same drawing for Windows | same as the code |
