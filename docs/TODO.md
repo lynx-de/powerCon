@@ -30,6 +30,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ☐ Open |
 | 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
+| 21 | **Small findings from the reviews of `crates/update`** | Backend | ☐ Open |
 
 ---
 
@@ -215,3 +216,17 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 **How it was found.** Security review of the release pipeline.
 
 **Blocked on:** nothing
+
+<a id="21"></a>
+## 21. Small findings from the reviews of `crates/update` — ☐ Open
+
+**What happens.**
+
+- The download's limit of one hour covers the whole request: a stalled download hangs that long and cannot be cancelled, while only one install may run.
+- The size given to the progress callback comes from GitHub and can be 0 or differ from the file; the progress bar has to cope.
+- `rustls` deprecates its ring provider (no post-quantum key exchange); `crates/update` allows the warning because of D18.
+- `cleanup` removes every `<program>.new<pid>`, also the one another running window is still writing; that install then fails and the old program stays.
+
+**How it was found.** Code and security review of `crates/update`, by reading; the deprecation by clippy.
+
+**Blocked on:** nothing; the first two belong to the update commands and the dialog.

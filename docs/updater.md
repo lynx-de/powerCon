@@ -1,8 +1,8 @@
 # Update in the app: concept
 
-> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-22 · **Change:** minor (format of the signed comment)
+> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-22 · **Change:** minor (update crate built)
 
-Written for powerCon first and meant for all our Rust apps with a public repository. Built so far: the version entry and the dialog with the release notes. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
+Written for powerCon first and meant for all our Rust apps with a public repository. Built so far: the version entry, the dialog with the release notes and `crates/update`. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
 ## Goal
 
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | `crates/update` built |
 | 2026-12-22 | minor | Format of the signed comment; release pipeline written |
 | 2026-12-22 | minor | Version entry and dialog built |
 | 2026-12-22 | minor | Updates signed with a key in GitHub, besides the checksum |

@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (release notes)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (update crate)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -10,6 +10,7 @@ State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 |---|---|---|
 | L0 | `powercon-model` (`crates/model`) | circuits, meters, readings, price periods, reading years and their cost, totals of all circuits |
 | L1 | `powercon-store` (`crates/store`) | SQLite, PostgreSQL, MySQL and MariaDB through `sqlx`, migrations per kind in `migrations/` |
+| L1 | `powercon-update` (`crates/update`) | search, checked download and swap of the program from GitHub releases ([updater.md](updater.md)); not used yet |
 | L2 | `powercon-engine` (`crates/engine`) | `Session`, command registry |
 | L3 | `powercon-shell` (`src-tauri`) | Tauri 2 shell, no logic |
 | apps | `powercon`, `powercon-cli` | window and command line |

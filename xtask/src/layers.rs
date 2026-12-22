@@ -7,6 +7,7 @@ use std::path::Path;
 const LAYERS: &[(&str, u8)] = &[
     ("powercon-model", 0),
     ("powercon-store", 1),
+    ("powercon-update", 1),
     ("powercon-engine", 2),
     ("powercon-shell", 3),
     ("powercon", 4),

@@ -59,7 +59,15 @@ mod tests {
         assert_eq!(take(dir.path()).as_deref(), Some("token-1"));
         assert_eq!(take(dir.path()), None, "once");
         drop(first);
-        assert!(acquire(dir.path(), "").unwrap().is_some(), "free after the window");
+        // A test running beside this one may be starting a program, which holds the lock until its exec.
+        let free = (0..100).any(|_| {
+            let got = acquire(dir.path(), "").unwrap().is_some();
+            if !got {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            got
+        });
+        assert!(free, "free after the window");
     }
 
     #[test]
