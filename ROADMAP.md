@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (version entry and release notes)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (release pipeline written)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -61,7 +61,7 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 - [x] Icon, single instance
 - [x] Version entry in the menu and dialog with the release notes, also the About window (D26)
 - [x] Package for Linux (AppImage)
-- [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27)
+- [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27); written (`.github/workflows/ci.yml`), not yet run with a real tag
 - [ ] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
   - [ ] `crates/update`: check, download with checksum and signature check, swap of the program file
   - [ ] Commands to search, install and ask for the progress
@@ -107,6 +107,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | M5: release pipeline written, not yet run |
 | 2026-12-22 | minor | M5: version entry and release notes done |
 | 2026-12-22 | minor | Packages for Windows and macOS moved from M5 to the new M6 |
 | 2026-12-22 | minor | M5: update in the app split into steps, concept in `docs/updater.md` |

@@ -1,6 +1,6 @@
 # Update in the app: concept
 
-> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-22 · **Change:** minor (version entry built)
+> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-22 · **Change:** minor (format of the signed comment)
 
 Written for powerCon first and meant for all our Rust apps with a public repository. Built so far: the version entry and the dialog with the release notes. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
@@ -77,7 +77,7 @@ The search at the start stays silent when GitHub cannot be reached: the entry go
 - Its address must be `https://github.com/<owner>/<repo>/releases/download/…`. The only redirect allowed is to `https://*.githubusercontent.com`. For the tests the source address is a parameter of the crate, and plain HTTP is accepted only to this computer; the app always passes its fixed repository, never a value from the window or the settings.
 - At most 400 MiB.
 - **Checksum first:** the SHA-256 of the download must match the `digest` GitHub lists for the file. If not, the download is damaged: it is thrown away, and the dialog says so and offers "Try again". A file without a `digest` is not installed.
-- **Then the signature:** next to the file lies `<file>.minisig`. The signature must fit the public key in the app, and the signed comment must name this file and this version, so nobody can offer an old version as a new one. Without a valid signature nothing is installed.
+- **Then the signature:** next to the file lies `<file>.minisig`. The signature must fit the public key in the app, and the signed comment must name this file and this version, so nobody can offer an old version as a new one. Without a valid signature nothing is installed. The signed comment is `file:<file name> version:<tag>`, for example `file:powercon-linux-x86_64.AppImage version:26.52.02`; the signature is the prehashed kind. The app compares the whole comment of the verified signature with the file name and version it expects, not a part of it.
 
 ### Install
 
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | Format of the signed comment; release pipeline written |
 | 2026-12-22 | minor | Version entry and dialog built |
 | 2026-12-22 | minor | Updates signed with a key in GitHub, besides the checksum |
 | 2026-12-22 | major | Source decided (D25); version entry in the menu, dialog with release notes and progress bar instead of the bar at the top; only for public repositories |

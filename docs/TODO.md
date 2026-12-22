@@ -28,6 +28,8 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ☐ Open |
 | 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ☐ Open |
 | 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ☐ Open |
+| 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
+| 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 
 ---
 
@@ -193,5 +195,23 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 - The isolation level for reads on MySQL and MariaDB has no test against a server set to `READ-COMMITTED`.
 
 **How it was found.** Work on and reviews of entries 1 to 14; where nothing else is said, by reading.
+
+**Blocked on:** nothing
+
+<a id="19"></a>
+## 19. The release builds on `ubuntu-22.04`, which GitHub retires in April 2027 — ☐ Open
+
+**What happens.** The runner label is deprecated since 2026-09-17, has announced brownouts and is removed on 2027-04-17 (actions/runner-images #14254). Both the check and the release build use it, because the AppImage must be built on the oldest system it should run on (D29). Building in an `ubuntu:22.04` container, or moving to 24.04 and dropping older systems, would replace it.
+
+**How it was found.** Work on the release pipeline, web search.
+
+**Blocked on:** nothing
+
+<a id="20"></a>
+## 20. The release workflow's "tag is on main" check stops only mistakes — ☐ Open
+
+**What happens.** The check is part of the workflow of the tagged commit, and `main` is not protected. Somebody with an admin token, such as a local tool that uses it, can tag any commit with a changed workflow and get it signed. D27 accepts a taken-over account; protecting `main` would not close this either.
+
+**How it was found.** Security review of the release pipeline.
 
 **Blocked on:** nothing

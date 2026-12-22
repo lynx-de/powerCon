@@ -1,0 +1,130 @@
+# Every push and pull request runs `cargo xtask ci`. A tag YY.WW.NN (no v) on main also becomes a
+# GitHub release: the AppImage and its minisign signature (docs/updater.md), with the text of that
+# version's CHANGELOG.md section. The signing key is in the environment "release", for tags only.
+# shortcut: Linux only; Windows and macOS builds come with M6 (skill rust-release, github-ci.yml).
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags: ['*.*.*']
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    # ubuntu-22.04 for the AppImage (D29): its glibc is the oldest the release runs on.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          check-latest: true
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo xtask ci
+
+  # No build cache: what is built here gets signed.
+  build-linux:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: check
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag fits the source
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          # Cargo writes the version without leading zeros: 26.44.01 is 26.44.1.
+          version="$(printf '%s' "$GITHUB_REF_NAME" | perl -pe 's/(^|\.)0+(\d)/$1$2/g')"
+          grep -qxF "version = \"$version\"" Cargo.toml
+          awk -v v="$GITHUB_REF_NAME" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {f=0} f' CHANGELOG.md | grep -q '[^[:space:]]'
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          check-latest: true
+          package-manager-cache: false
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund && npm run build)
+          cargo build --release --locked -p powercon
+      - name: AppImage
+        run: |
+          packaging/linux/build-appimage.sh target/release/powercon dist/powercon-linux-x86_64.AppImage
+          have="$(APPIMAGE_EXTRACT_AND_RUN=1 dist/powercon-linux-x86_64.AppImage --version)"
+          echo "$have"
+          [ "$have" = "powercon $VERSION" ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-linux
+          path: dist/
+          retention-days: 7
+
+  # Holds the signing key: no npm, cargo or third-party actions here.
+  release:
+    needs: build-linux
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-linux
+          path: dist
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends minisign
+      - name: Sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          key="$(mktemp)" # mode 600
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          # One file by name: whatever else the build job left in dist/ is neither signed nor published.
+          file=dist/powercon-linux-x86_64.AppImage
+          # The signed comment names file and version, so an old file cannot pass as a new one.
+          printf '%s\n' "$MINISIGN_PASSWORD" |
+            minisign -S -s "$key" -m "$file" -t "file:$(basename "$file") version:$GITHUB_REF_NAME"
+          # Fails when the secret is not the key the app trusts.
+          minisign -V -H -p packaging/minisign.pub -m "$file"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="$GITHUB_REF_NAME" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          # Releases are immutable: all files go onto a draft, publishing comes last.
+          gh release create "$GITHUB_REF_NAME" dist/powercon-linux-x86_64.AppImage{,.minisig} --draft --verify-tag \
+            --title "powerCon $GITHUB_REF_NAME" --notes-file notes.md
+          gh release edit "$GITHUB_REF_NAME" --draft=false
