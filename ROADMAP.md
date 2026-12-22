@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (M4 done)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (M6: Windows and macOS)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -56,16 +56,36 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 **Done when:** the same tests pass on SQLite, MySQL, MariaDB and PostgreSQL.
 
-## M5: First release
+## M5: First release for Linux
 
-- [ ] Icon, About window with version history, update in the app, single instance
-- [ ] Packages for Linux (AppImage), macOS and Windows
-- [ ] CI and release pipeline
-- [ ] Trial on Linux with GNOME and KDE; on macOS and Windows the CI builds the packages and starts them in a smoke test
+- [ ] Icon, single instance
+- [ ] Version entry in the menu and dialog with the release notes, also the About window (D26)
+- [ ] Package for Linux (AppImage)
+- [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27)
+- [ ] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
+  - [ ] `crates/update`: check, download with checksum and signature check, swap of the program file
+  - [ ] Commands to search, install and ask for the progress
+  - [ ] Version entry and dialog: search at the start and on request with animation, "Install update …", progress bar, notice to restart
+  - [ ] Trial from one real release to the next
+  - [ ] Into the `rust-release` and `rust-ui` skills, for our other apps with a public repository (D25)
+- [ ] Trial on Linux with GNOME and KDE
 
-**Done when:** the app installs, starts and updates itself on Linux, and the CI builds, starts and updates the macOS and Windows packages.
+**Done when:** the app installs, starts and updates itself on Linux.
 
-**Needs the owner:** a decision on signing for Windows and macOS. The owner has no Mac or Windows computer, so nobody tries those by hand before the release.
+**Needs the owner:** the key pair for the updates (made by the owner, private key as a secret in GitHub and as a backup).
+
+## M6: Windows and macOS
+
+- [ ] Packages for Windows and macOS, built and signed for the update by the release pipeline
+- [ ] Update in the app on both
+- [ ] The CI starts the packages in a smoke test and updates them from one version to the next
+- [ ] Guide for the first start, as long as the packages are not signed for the system
+
+**Done when:** the CI builds, starts and updates the packages for both systems.
+
+**Needs the owner:** a decision on signing for the systems (Windows Authenticode, Apple Developer ID). The owner has no Mac or Windows computer, so nobody tries the packages by hand before the release.
+
+**Postponed (2026-12-22, no access to Windows or macOS):** the manual checks of `docs/TODO.md` #5 (`--version` on Windows), #11 (look of the system) and #14 (keychain).
 
 ## Later, not planned
 
@@ -86,6 +106,9 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | Packages for Windows and macOS moved from M5 to the new M6 |
+| 2026-12-22 | minor | M5: update in the app split into steps, concept in `docs/updater.md` |
+| 2026-12-22 | patch | Manual checks on Windows and macOS postponed |
 | 2026-12-21 | minor | M4 done; M5 without a manual trial on macOS and Windows |
 | 2026-12-21 | minor | M3 done |
 | 2026-12-21 | minor | M2 done |

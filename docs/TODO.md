@@ -66,7 +66,7 @@ A window built without the frontend does not open: it exits with a message that 
 
 **How it was found.** Code review of M0; not verified on Windows.
 
-**Blocked on:** nothing; decide with the packages in M5.
+**Blocked on:** no access to Windows (postponed 2026-12-22); decide with the packages in M6.
 
 <a id="6"></a>
 ## 6. CSP allows inline styles — ✖ Dropped
@@ -118,6 +118,8 @@ Done on 2026-12-21: settings changes are locked against each other and no longer
 - The look of the system was tried on Linux only. The Windows part of `src-tauri/src/appearance.rs` compiles, the macOS part could not be compiled on Linux. Needs both systems.
 - Ghost buttons get a frame from the `VBtn` default of the design system; `frontend/src/App.vue` takes it away, and the second focus frame inside text fields and the cut-off one in the drawer too. It also sets the text size of the items there. All of it belongs in the `rust-ui` skill.
 
+**Blocked on:** the look on Windows and macOS: no access to either (postponed 2026-12-22). The rest is not blocked.
+
 <a id="12"></a>
 ## 12. Texts of database errors may name connection data — ✅ Done
 
@@ -149,7 +151,7 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 
 **How it was found.** Code and security review and browser check of M4, and the reviews of entry 3.
 
-**Blocked on:** a manual trial by the owner
+**Blocked on:** a manual trial by the owner: KWallet can be tried now; macOS and Windows are postponed (no access, 2026-12-22)
 
 <a id="15"></a>
 ## 15. One circuit that cannot be read keeps the whole window from loading — ☐ Open
@@ -176,7 +178,7 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 
 **How it was found.** Code review of entries 1 to 14, by reading; how `sqlx` treats line endings was not checked.
 
-**Blocked on:** nothing; settle it before the Windows package in M5.
+**Blocked on:** nothing; settle it before the Windows package in M6.
 
 <a id="18"></a>
 ## 18. Small findings from working through entries 1 to 14 — ☐ Open

@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (D8, D19)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D25 to D27)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -98,10 +98,23 @@ One lock around the whole `Session` let a slow server hold up the settings too. 
 
 `circuit.create` and `circuit.rename` refuse a name that another circuit has, compared exactly after trimming. The core checks it in the writing transaction and there is no UNIQUE index: a database from before may hold two circuits of one name, which must keep working, so renaming a circuit to the name it already has stays allowed.
 
+## D25 — Update in the app from GitHub Releases, only with a public repository (owner, 2026-12-22)
+
+The updater of the `rust-release` skill, with GitHub releases as its source instead of an own server, checked by a SHA-256 checksum against damaged downloads and by a signature (D27). An app with a private repository does not get it by default but a solution of its own: its releases need a token, and a token in the app is no secret. The Tauri updater is built around Tauri's own bundles and installers, and its install step closes the app on Windows, while the owner wants the notice to restart after the update. Details are in `updater.md`.
+
+## D26 — The version entry in the menu is the place for release notes and updates (owner, 2026-12-22)
+
+It shows the installed version, the running search and an update that was found, and opens the dialog with the release notes, the search and the progress. The dialog is also the About window.
+
+## D27 — Updates are signed, the key is a secret in GitHub (owner, 2026-12-22)
+
+The release pipeline signs with `minisign`, the app holds the public key. This does not help when somebody takes over the GitHub account; the owner relies on two-factor login there. A key only on the owner's computer was the safer alternative, but needs a step by hand for every release. Signing for Windows and macOS is decided when those packages are built.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | D25: update from GitHub Releases; D26: version entry in the menu; D27: signed updates |
 | 2026-12-22 | minor | D20: the password of a server no longer used stays; D24: circuit names are unique |
 | 2026-12-22 | minor | D23: no readings saved during a change of storage, no change while saving |
 | 2026-12-22 | minor | D20: per kind of connection; D22: rights, databases of other programs; D23: waiting commands are refused |
