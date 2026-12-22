@@ -13,6 +13,7 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    powercon_shell::keep_to_self();
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("powercon {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;

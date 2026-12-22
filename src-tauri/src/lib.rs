@@ -10,7 +10,10 @@
 )]
 
 mod appearance;
+mod inherit;
 mod single;
+
+pub use inherit::keep_to_self;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -92,6 +95,10 @@ pub fn run_app(session: Session) -> Result<(), String> {
     if context.assets().get(&"index.html".into()).is_none() {
         return Err("the frontend is not built into this program; run `cargo xtask frontend` and build again".into());
     }
+    // The Wayland app id and the X11 class, which find powercon.desktop and its icon. In an AppImage they would
+    // else be "AppRun".
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    gio::glib::set_prgname(Some("powercon"));
     let dir = session.data_dir().to_path_buf();
     let token = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"].iter().find_map(|v| std::env::var(v).ok());
     let _lock = match single::acquire(&dir, &token.unwrap_or_default()) {

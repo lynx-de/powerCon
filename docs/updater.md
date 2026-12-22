@@ -99,7 +99,7 @@ A new version may bring a migration. The first updated powerCon then changes the
 
 ## Safety
 
-Every release is signed with `minisign`, one key pair per app (owner, 2026-12-22). The app holds the public key and checks with the crate `minisign-verify`, which has no dependencies.
+Every release is signed with `minisign`, one key pair per app (owner, 2026-12-22). The app holds the public key and checks with the crate `minisign-verify`, which has no dependencies. The public key is `packaging/minisign.pub`.
 
 - **The private key is a secret of the GitHub repository**, in an environment that only release tags may use. The pipeline signs by itself, so a release needs no extra step.
 - **What it protects from:** files swapped after the pipeline built them.

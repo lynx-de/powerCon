@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D28)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D29)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -114,10 +114,15 @@ The release pipeline signs with `minisign`, the app holds the public key. This d
 
 The window holds `window.lock` in the data folder; a second start writes its activation token into `raise` there, which the window reads four times a second, and leaves. `tauri-plugin-single-instance` goes by the app's identifier by default, so a run on scratch data would reach the user's real window, and on Linux it hands the first instance only arguments and working folder, not the token. On Wayland the running window uses that token to come forward, so what was typed in it stays.
 
+## D29 — The AppImage uses the system's WebKitGTK (2026-12-22)
+
+The image holds only the program; WebKitGTK 4.1 and GTK 3 come from the system, as in iRetroSync. Bundling them would make the image many times larger and leave their security updates to us. A system without `webkit2gtk-4.1` cannot start it, and a release must be built on a system no newer than the oldest one it should run on.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-22 | minor | D29: AppImage with the system's WebKitGTK |
 | 2026-12-22 | minor | D28: one window per data folder |
 | 2026-12-22 | minor | D25: update from GitHub Releases; D26: version entry in the menu; D27: signed updates |
 | 2026-12-22 | minor | D20: the password of a server no longer used stays; D24: circuit names are unique |

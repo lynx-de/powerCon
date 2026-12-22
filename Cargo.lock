@@ -2936,6 +2936,7 @@ version = "26.52.1"
 dependencies = [
  "gio",
  "gtk",
+ "nix",
  "powercon-engine",
  "serde_json",
  "tauri",

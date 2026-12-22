@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=powerCon
+Comment=Electricity meter readings, consumption and costs
+Comment[de]=Zählerstände, Stromverbrauch und Kosten
+Exec=powercon
+Icon=powercon
+Terminal=false
+Categories=Utility;
+Keywords=electricity;meter;power;
+Keywords[de]=Strom;Zähler;Verbrauch;
+StartupWMClass=powercon

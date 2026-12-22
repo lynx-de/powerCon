@@ -6,6 +6,7 @@ Versions are tags (`YY.WW.NN`) on main.
 
 ### New
 - powerCon has its own icon.
+- powerCon for Linux comes as an AppImage. It needs WebKitGTK 4.1 from the system.
 - Starting powerCon again brings the open window to the front instead of opening a second one.
 
 ### Fixed
