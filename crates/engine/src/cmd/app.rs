@@ -15,3 +15,20 @@ pub const RELEASE_NOTES: CommandSpec = CommandSpec {
     params: "",
     run: |_, _| Ok(json!(changelog::versions())),
 };
+
+pub const CHECK_UPDATE: CommandSpec =
+    CommandSpec { id: "app.checkUpdate", label: "Look for a newer version", params: "", run: |s, _| s.update.check() };
+
+pub const INSTALL_UPDATE: CommandSpec = CommandSpec {
+    id: "app.installUpdate",
+    label: "Install the newer version (only the window's AppImage)",
+    params: "",
+    run: |s, _| s.update.install(),
+};
+
+pub const UPDATE_STATUS: CommandSpec = CommandSpec {
+    id: "app.updateStatus",
+    label: "Show how far the update is",
+    params: "",
+    run: |s, _| Ok(s.update.status()),
+};

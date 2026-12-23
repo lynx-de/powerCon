@@ -2957,6 +2957,7 @@ dependencies = [
  "keyring",
  "powercon-model",
  "powercon-store",
+ "powercon-update",
  "serde",
  "serde_json",
  "tempfile",

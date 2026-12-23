@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 powercon-model = { workspace = true }
 powercon-store = { workspace = true }
+powercon-update = { workspace = true }
 dirs = "7"
 keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"] }
 serde = { workspace = true }

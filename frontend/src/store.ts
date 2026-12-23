@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 import { appearance, run, toAppError } from './api'
 import { setLanguage } from './i18n'
 import { applyLook } from './look'
-import type { AppError, Circuit, Entry, High, Meter, Price, Release, Server, Settings, SystemLook, TotalYear, Years } from './types'
+import type { AppError, Circuit, Entry, High, Meter, Price, Release, Server, Settings, SystemLook, TotalYear, UpdateStatus, Years } from './types'
 
 export type Page = 'circuit' | 'read' | 'all' | 'prices' | 'settings'
 
@@ -24,6 +24,9 @@ export const createStore = () => {
     system: null as SystemLook | null,
     /** Every released version with what it brought, newest first. */
     releases: [] as Release[],
+    update: { state: 'idle', release: null, percent: null, blocked: null, error: null } as UpdateStatus,
+    /** Why the search the user started failed. */
+    searchError: null as AppError | null,
     /** A new storage is connecting; until then everything goes to the old one. */
     switching: null as { server: Server | null } | null,
     /** Why the last change of the storage failed, and where it was to go. Never the password. */
@@ -133,6 +136,43 @@ export const createStore = () => {
   }
   /** Needs no database, so it also works when the data cannot be read. */
   async function loadReleases () { s.releases = await run<Release[] | null>('app.releaseNotes').catch(() => null) ?? [] }
+  /** At the start it stays silent when it fails; a search the user started says why. */
+  async function searchUpdate (byUser = false) {
+    const before = s.update
+    s.searchError = null
+    s.update = { ...before, state: 'searching' }
+    try { s.update = await run<UpdateStatus | null>('app.checkUpdate') ?? before } catch (e) {
+      s.update = before
+      if (byUser) s.searchError = toAppError(e)
+    }
+    // An install that was running before the window was loaded again.
+    if (['searching', 'installing'].includes(s.update.state)) void follow()
+  }
+  /** Asks how far an install is until it ends; `ended` is the answer of the one this window started. */
+  async function follow (ended?: Promise<unknown>) {
+    let done = false
+    void ended?.then(() => { done = true })
+    for (;;) {
+      const pause = new Promise(resolve => setTimeout(resolve, 300))
+      await (ended && !done ? Promise.race([ended, pause]) : pause)
+      // Only a status asked for after the end tells how it ended; an earlier answer may arrive later.
+      const isLast = done
+      const status = await run<UpdateStatus>('app.updateStatus').catch(() => null)
+      if (!status) continue
+      const isInstalling = status.state === 'installing'
+      const isRunning = isInstalling || status.state === 'searching'
+      // Before the core has begun it still names the state from before.
+      if (!ended || isLast || isInstalling) s.update = status
+      if (isLast || (!ended && !isRunning)) return
+    }
+  }
+  async function installUpdate () {
+    if (s.update.state === 'installing') return
+    s.searchError = null
+    s.update = { ...s.update, state: 'installing', percent: null, error: null }
+    // How it ended is in the status, also when it failed.
+    await follow(run('app.installUpdate').catch(() => null))
+  }
   /** The desktop may change its look while the window runs. */
   async function readLook () {
     s.system = await appearance().catch(() => null)
@@ -146,6 +186,6 @@ export const createStore = () => {
     s.chosen = chosen
   }
 
-  return { s, load, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, loadReleases, readLook, open }
+  return { s, load, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, loadReleases, searchUpdate, installUpdate, readLook, open }
 }
 export type Store = ReturnType<typeof createStore>

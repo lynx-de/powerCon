@@ -2,7 +2,7 @@
 // The frame of draft B: the circuits on the left, the chosen one on the right.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { mdiChartPie, mdiCog, mdiCurrencyEur, mdiInformationOutline, mdiLightningBolt, mdiPlus } from '@mdi/js'
+import { mdiChartPie, mdiCog, mdiCurrencyEur, mdiLightningBolt, mdiPlus } from '@mdi/js'
 import AboutDialog from './components/AboutDialog.vue'
 import CircuitDialog from './components/CircuitDialog.vue'
 import { errorText, euro, kwh } from './format'
@@ -11,6 +11,7 @@ import CircuitPage from './pages/CircuitPage.vue'
 import PricesPage from './pages/PricesPage.vue'
 import ReadPage from './pages/ReadPage.vue'
 import SettingsPage from './pages/SettingsPage.vue'
+import VersionEntry from './components/VersionEntry.vue'
 import RuList from './plugins/RuList.vue'
 import { createStore } from './store'
 import type { Circuit } from './types'
@@ -36,6 +37,7 @@ onMounted(() => {
   void store.readLook()
   void store.load()
   void store.loadReleases()
+  void store.searchUpdate()
   window.addEventListener('focus', store.readLook)
 })
 onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
@@ -59,7 +61,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
           <v-list-item :active="s.page === 'all'" :prepend-icon="mdiChartPie" :title="t('all.title')" @click="store.open('all')" />
           <v-list-item :active="s.page === 'prices'" :prepend-icon="mdiCurrencyEur" :title="t('price.title')" @click="store.open('prices')" />
           <v-list-item :active="s.page === 'settings'" :prepend-icon="mdiCog" :title="t('nav.settings')" @click="store.open('settings')" />
-          <v-list-item :prepend-icon="mdiInformationOutline" :title="t('version', { version })" @click="isAbout = true" />
+          <VersionEntry :store="store" :version="version" @open="isAbout = true" />
         </v-list>
       </template>
     </v-navigation-drawer>
@@ -88,7 +90,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
         </div>
       </template>
     </v-main>
-    <AboutDialog v-model="isAbout" :releases="s.releases" />
+    <AboutDialog v-model="isAbout" :store="store" />
     <CircuitDialog v-if="dialog" :key="dialog" v-model="isCreating" :store="store" />
     <v-snackbar v-if="s.toast" :key="s.toast.id" :model-value="true" @update:model-value="s.toast = null">{{ s.toast.text }}</v-snackbar>
   </v-app>

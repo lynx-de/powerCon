@@ -143,6 +143,18 @@
     "en": "English"
   },
   "version": "Version {version}",
+  "update": {
+    "install": "Install update {version}",
+    "installing": "Installing update…",
+    "installed": "Please restart",
+    "failed": "Update failed",
+    "search": "Search for updates",
+    "retry": "Try again",
+    "current": "powerCon is up to date",
+    "downloading": "Downloading… {percent} %",
+    "restart": "powerCon {version} is installed. Please restart powerCon to use it.",
+    "byHand": "Update by hand:"
+  },
   "about": {
     "installed": "Installed version: {version}",
     "newIn": "New in {version}",
@@ -157,6 +169,15 @@
     }
   },
   "errors": {
+    "update_network": "The search or download failed. Is this computer online? ({message})",
+    "update_release": "The newest release cannot be used by this program.",
+    "update_checksum": "The download is damaged.",
+    "update_signature": "The signature of the download is not valid. Nothing was installed.",
+    "update_io": "The new program could not be put in place. ({message})",
+    "update_development": "A development build does not update itself.",
+    "update_system": "The package manager updates this installation.",
+    "update_appimage": "Only the AppImage updates itself.",
+    "update_readonly": "powerCon may not write into its folder, so it cannot update itself.",
     "name": "A circuit name needs 1 to 100 characters and no control characters.",
     "number": "A meter number needs 1 to 100 characters and no control characters.",
     "count": "Too much data: at most {circuits} circuits, and per circuit {meters} meters and {readings} readings.",

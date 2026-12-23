@@ -19,6 +19,9 @@ pub fn commands() -> &'static [CommandSpec] {
     &[
         app::VERSION,
         app::RELEASE_NOTES,
+        app::CHECK_UPDATE,
+        app::INSTALL_UPDATE,
+        app::UPDATE_STATUS,
         circuit::LIST,
         circuit::SHOW,
         circuit::CREATE,

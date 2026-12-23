@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 powercon-model = { path = "crates/model" }
 powercon-store = { path = "crates/store" }
+powercon-update = { path = "crates/update" }
 powercon-engine = { path = "crates/engine" }
 powercon-shell = { path = "src-tauri" }
 

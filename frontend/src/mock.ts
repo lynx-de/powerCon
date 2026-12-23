@@ -1,7 +1,7 @@
 // Made-up answers for the Vite dev server, browser checks and tests (no Tauri); nothing here is used inside the app.
 // Keeps its data in memory and calculates just enough for the window: the rules are in crates/model.
 import { mockIPC } from '@tauri-apps/api/mocks'
-import type { Cost, Entry, Meter, Price, Register, Settings, SystemLook, TotalYear, Values, Year } from './types'
+import type { Cost, Entry, Meter, Price, Register, Settings, SystemLook, TotalYear, UpdateStatus, Values, Year } from './types'
 
 const wh = (v: Values) => Object.values(v).reduce((a: number, b: number) => a + b, 0)
 const days = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000))
@@ -108,10 +108,15 @@ function check (meters: Meter[]) {
   }
 }
 
+/** What a search finds: nothing, a release that installs, one that fails to, or one this program cannot install. */
+export type Newer = null | 'installs' | 'fails' | 'blocked'
+
 /* eslint-disable @typescript-eslint/no-explicit-any -- the params of every command */
-export function installMock (circuits: Stored[] = sample(), look: SystemLook | null = { font: null, accent: null, dark: null, css_accent: false }) {
+export function installMock (circuits: Stored[] = sample(), look: SystemLook | null = { font: null, accent: null, dark: null, css_accent: false }, newer: Newer = null) {
   let next = 100
   let settings: Settings = { language: null, accent: null, dark: null, server: null }
+  const update: UpdateStatus = { state: 'idle', release: null, percent: null, blocked: null, error: null }
+  const error = (code: string) => ({ code, args: {}, message: code })
   const circuit = (id: number) => circuits.find(c => c.id === id) ?? refuse('not_found') as never
   const ofMeter = (id: number) => circuits.find(c => c.meters.some(m => m.id === id)) ?? refuse('not_found') as never
   const ofReading = (id: number) => circuits.flatMap(c => c.meters).find(m => m.readings.some(r => r.id === id)) ?? refuse('not_found') as never
@@ -151,6 +156,18 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
       { version: '26.53.01', date: '2026-12-28', running: true, sections: [{ title: 'Fixed', items: ['**Menu:** `run <id> -` stays text, <b>also this</b>.', ...Array.from({ length: 24 }, (_, i) => `Made-up note ${i + 1}, long enough that the dialog has to scroll in a small window.`)] }] },
       { version: '26.52.01', date: '2026-12-21', running: false, sections: [{ title: 'New', items: ['The first release.'] }] },
     ],
+    'app.checkUpdate': () => {
+      if (!newer) return Object.assign(update, { state: 'current' })
+      const release = { version: '27.02.01', page: 'https://github.com/lynx-de/powerCon/releases/tag/27.02.01', sections: [{ title: 'New', items: ['Something <b>new</b>.'] }] }
+      return Object.assign(update, { state: 'found', release, blocked: newer === 'blocked' ? error('update_readonly') : null })
+    },
+    'app.installUpdate': () => new Promise(resolve => {
+      Object.assign(update, { state: 'installing', percent: 0, error: null })
+      const steps: Partial<UpdateStatus>[] = [{ percent: 48 }, { percent: null }, newer === 'fails' ? { state: 'failed', error: error('update_checksum') } : { state: 'installed' }]
+      const step = () => { Object.assign(update, steps.shift()); if (steps.length) setTimeout(step, 1000); else resolve(null) }
+      setTimeout(step, 1000)
+    }),
+    'app.updateStatus': () => update,
     'circuit.list': () => circuits.map(({ id, name }) => ({ id, name })),
     'circuit.show': p => circuit(p.circuit),
     'price.list': p => circuit(p.circuit).prices ?? [],
@@ -207,6 +224,8 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     const command = commands[id]
     if (cmd !== 'run' || !command) throw new Error(`no mock for ${cmd} ${id}`)
     // As the real one: a copy, never the mock's own objects.
-    return JSON.parse(JSON.stringify(command(params))) as unknown
+    const copy = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown
+    const answer = command(params)
+    return answer instanceof Promise ? answer.then(copy) : copy(answer)
   })
 }

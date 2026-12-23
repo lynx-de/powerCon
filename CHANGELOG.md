@@ -5,6 +5,7 @@ Versions are tags (`YY.WW.NN`) on main.
 ## 26.52.02 — 2026-12-22
 
 ### New
+- powerCon looks for a newer version when it starts and on request, and installs it with a progress bar. After a restart the new version runs.
 - powerCon has its own icon.
 - The last entry of the menu shows the version. It opens what this version and the ones before it brought.
 - powerCon for Linux comes as an AppImage. It needs WebKitGTK 4.1 from the system.

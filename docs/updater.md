@@ -1,8 +1,8 @@
 # Update in the app: concept
 
-> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-22 · **Change:** minor (update crate built)
+> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-23 · **Change:** minor (commands and window built)
 
-Written for powerCon first and meant for all our Rust apps with a public repository. Built so far: the version entry, the dialog with the release notes and `crates/update`. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
+Written for powerCon first and meant for all our Rust apps with a public repository. Built: the version entry, the dialog, `crates/update` and the commands. Not yet tried from one real release to the next. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
 ## Goal
 
@@ -89,7 +89,7 @@ The search at the start stays silent when GitHub cannot be reached: the entry go
 ## Where it goes in powerCon
 
 - **`crates/update`** (new, L1, no other powerCon crate below it): check, download, swap. Repository, app name and version are parameters, so the file is the same in every app. HTTP through `ureq` with rustls and the certificates of the system, as in D18. `cargo xtask layers` has to know the crate.
-- **`crates/engine`**: commands `app.releaseNotes`, `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. `app.installUpdate` checks again itself and takes no address or version from the window. The core keeps the one state (searching, found, bytes loaded of how many, installing, installed, failed), so menu and dialog never disagree, and an installed update is not offered again. `app.updateStatus` returns it; the window asks a few times per second while something runs, so no Tauri events and no wider capabilities are needed. None of them holds the lock of the data or the settings (D23), and only one install runs at a time. The command line can check; it does not install, because the release holds only the window.
+- **`crates/engine`**: commands `app.releaseNotes`, `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. `app.installUpdate` checks again itself and takes no address or version from the window. The core keeps the one state (searching, found, bytes loaded of how many, installing, installed, failed), so menu and dialog never disagree, and an installed update is not offered again. `app.updateStatus` returns it; the window asks a few times per second while something runs, so no Tauri events and no wider capabilities are needed. None of them holds the lock of the data or the settings (D23), and only one install runs at a time. The command line can check; it does not install, because the release holds only the window: its build refuses before it asks for anything. `app.checkUpdate` also says why this program cannot install what it found (`blocked`), and the window then offers no install.
 - **`frontend`**: `VersionEntry.vue` in the menu of `App.vue` and `AboutDialog.vue`, both on the state in `store.ts`; texts in both catalogs, answers in `mock.ts`. The CSP stays as it is, because the core does the network.
 - **CI**: the release has to carry the files under exactly these names, each with its `.minisig`.
 
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-23 | minor | Commands, menu entry and dialog built |
 | 2026-12-22 | minor | `crates/update` built |
 | 2026-12-22 | minor | Format of the signed comment; release pipeline written |
 | 2026-12-22 | minor | Version entry and dialog built |

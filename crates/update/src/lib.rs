@@ -210,7 +210,7 @@ impl Updater {
     pub fn download(&self, release: &Release, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>> {
         let name = file_name(&self.app)?;
         let url = self.download_url(&release.version, &name);
-        let data = self.fetch(&url, MAX_DOWNLOAD, Duration::from_secs(3600), &mut |n| progress(n, release.size))?;
+        let data = self.fetch(&url, MAX_DOWNLOAD, Duration::from_secs(600), &mut |n| progress(n, release.size))?;
         let sum: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
         if sum != release.sha256 {
             return Err(Error::Checksum(name));

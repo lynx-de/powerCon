@@ -13,6 +13,7 @@ mod changelog;
 mod cmd;
 mod keychain;
 mod settings;
+mod update;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,6 +23,7 @@ use keychain::Keychain;
 use powercon_store::{Store, Tx};
 use serde_json::{Value, json};
 use settings::Settings;
+use update::Update;
 
 pub use cmd::commands;
 
@@ -57,6 +59,8 @@ pub enum Error {
     Model(#[from] powercon_model::Error),
     #[error(transparent)]
     Store(#[from] powercon_store::Error),
+    #[error(transparent)]
+    Update(#[from] powercon_update::Error),
 }
 
 impl Error {
@@ -123,6 +127,21 @@ impl Error {
                 M::PriceCount => ("price_count", json!({ "max": powercon_model::MAX_PRICES })),
                 M::PriceDay(date) => ("price_day", json!({ "date": date })),
             },
+            Error::Update(e) => {
+                use powercon_update::Error as U;
+                let code = match e {
+                    U::Http(_) => "update_network",
+                    U::Format(_) | U::NoFile(_) => "update_release",
+                    U::Checksum(_) => "update_checksum",
+                    U::Signature(_) => "update_signature",
+                    U::Io(_) => "update_io",
+                    U::DevelopmentBuild => "update_development",
+                    U::SystemInstall => "update_system",
+                    U::NotAnAppImage => "update_appimage",
+                    U::ReadOnly(_) => "update_readonly",
+                };
+                (code, json!({}))
+            }
             // Bugs of the window, not mistakes of the user.
             Error::UnknownCommand(_) | Error::Panic(_) | Error::Params(_) => ("internal", json!({})),
         };
@@ -152,6 +171,7 @@ pub struct Session {
     /// How often another database took the place of `store`.
     switches: AtomicU64,
     keychain: Keychain,
+    update: Update,
 }
 
 impl Session {
@@ -175,7 +195,13 @@ impl Session {
             switches: AtomicU64::default(),
             connecting: Mutex::default(),
             keychain: Keychain::default(),
+            update: Update::default(),
         }
+    }
+
+    /// Removes what an earlier update left next to the program; the window calls it at start.
+    pub fn cleanup_update(&self) {
+        self.update.cleanup();
     }
 
     /// Where the local data is; the window locks it (D28).
@@ -675,6 +701,15 @@ mod tests {
             M::PriceRange(1).into(),
             M::PriceCount.into(),
             M::PriceDay(day).into(),
+            powercon_update::Error::Http(a()).into(),
+            powercon_update::Error::Format(a()).into(),
+            powercon_update::Error::Checksum(a()).into(),
+            powercon_update::Error::Signature(a()).into(),
+            powercon_update::Error::Io(a()).into(),
+            powercon_update::Error::DevelopmentBuild.into(),
+            powercon_update::Error::SystemInstall.into(),
+            powercon_update::Error::NotAnAppImage.into(),
+            powercon_update::Error::ReadOnly("x".into()).into(),
         ];
         for catalog in [
             include_str!("../../../frontend/src/locales/de.json"),

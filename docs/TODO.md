@@ -222,11 +222,11 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 
 **What happens.**
 
-- The download's limit of one hour covers the whole request: a stalled download hangs that long and cannot be cancelled, while only one install may run.
-- The size given to the progress callback comes from GitHub and can be 0 or differ from the file; the progress bar has to cope.
+- A stalled download cannot be cancelled and hangs until the limit of ten minutes; a slow line that needs longer for the whole file fails.
 - `rustls` deprecates its ring provider (no post-quantum key exchange); `crates/update` allows the warning because of D18.
 - `cleanup` removes every `<program>.new<pid>`, also the one another running window is still writing; that install then fails and the old program stays.
+- Before M6: on Windows and macOS `target()` names the running program, so `powercon-cli run app.installUpdate` would put the window program in its place. Only the AppImage check keeps the command line out today.
 
 **How it was found.** Code and security review of `crates/update`, by reading; the deprecation by clippy.
 
-**Blocked on:** nothing; the first two belong to the update commands and the dialog.
+**Blocked on:** nothing

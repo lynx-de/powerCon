@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (update crate)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-23 · **Change:** minor (update crate)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -10,7 +10,7 @@ State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 |---|---|---|
 | L0 | `powercon-model` (`crates/model`) | circuits, meters, readings, price periods, reading years and their cost, totals of all circuits |
 | L1 | `powercon-store` (`crates/store`) | SQLite, PostgreSQL, MySQL and MariaDB through `sqlx`, migrations per kind in `migrations/` |
-| L1 | `powercon-update` (`crates/update`) | search, checked download and swap of the program from GitHub releases ([updater.md](updater.md)); not used yet |
+| L1 | `powercon-update` (`crates/update`) | search, checked download and swap of the program from GitHub releases ([updater.md](updater.md)) |
 | L2 | `powercon-engine` (`crates/engine`) | `Session`, command registry |
 | L3 | `powercon-shell` (`src-tauri`) | Tauri 2 shell, no logic |
 | apps | `powercon`, `powercon-cli` | window and command line |
@@ -56,6 +56,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - One window per data folder (D28, `src-tauri/src/single.rs`): a second start asks the first to come forward and ends with code 0.
 - The shell embeds `frontend/dist`, built by `cargo xtask frontend`. A window built without it exits with a message.
 - `CHANGELOG.md` is compiled into the engine (`crates/engine/src/changelog.rs`); `app.releaseNotes` gives it to the version entry and the About window (`AboutDialog.vue`) without touching the data. A release without a section there fails the tests.
+- The update has one state in the engine (`crates/engine/src/update.rs`): `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. The window asks for the status while it installs; `VersionEntry.vue` and the dialog show it. At start the window removes what an earlier update left.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
 - `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.
 - `frontend/src/pages` has one component per page (circuit, "Ablesen", settings), `components` the dialogs and fields.
@@ -68,6 +69,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-23 | minor | Update in the window |
 | 2026-12-22 | minor | Release notes and About window |
 | 2026-12-22 | minor | One window per data folder (D28) |
 | 2026-12-22 | minor | Database servers: rights, lost commit, limits, environment |

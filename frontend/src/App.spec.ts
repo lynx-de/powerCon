@@ -65,6 +65,71 @@ describe('the window', () => {
     expect(dialog().text()).toContain('The first release.')
   })
 
+  it('offers a newer version in the menu and installs it with its progress', async () => {
+    installMock([], null, 'installs')
+    await start()
+    expect(page.text(), 'still to be read').toContain('Version 26.53.01')
+    await click('Update 27.02.01 installieren')
+    expect(dialog().text()).toContain('Neu in 27.02.01')
+    expect(dialog().find('li b').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(dialog().text()).toContain('Wird geladen… 48')
+    await vi.advanceTimersByTimeAsync(3000)
+    await settle()
+    expect(dialog().text()).toContain('powerCon 27.02.01 ist installiert. Bitte powerCon neu starten.')
+    expect(page.find('.v-navigation-drawer').text()).toContain('Bitte neu starten')
+  })
+
+  it('takes no late answer for how an install ended', async () => {
+    installMock([], null, 'installs')
+    await start()
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    let isSlow = true
+    tauri.invoke = async (cmd, args) => {
+      const answer = await invoke(cmd, args)
+      if (isSlow && (args as { id?: string } | undefined)?.id === 'app.updateStatus') {
+        isSlow = false
+        await new Promise(resolve => setTimeout(resolve, 5000))
+      }
+      return answer
+    }
+    await click('Update 27.02.01 installieren')
+    await vi.advanceTimersByTimeAsync(8000)
+    await settle()
+    expect(dialog().text()).toContain('powerCon 27.02.01 ist installiert.')
+  })
+
+  it('says why an install failed and offers to try again', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB'])
+    installMock([], null, 'fails')
+    await start()
+    await click('Install update 27.02.01')
+    await vi.advanceTimersByTimeAsync(4000)
+    await settle()
+    expect(dialog().text()).toContain('The download is damaged.')
+    expect(dialog().text()).toContain('releases/tag/27.02.01')
+    expect(dialog().text()).toContain('Try again')
+    expect(page.find('.v-navigation-drawer').text()).toContain('Update failed')
+  })
+
+  it('offers no install where it cannot work, and searches on request', async () => {
+    installMock([], null, 'blocked')
+    await start()
+    await click('Version 26.53.01')
+    expect(dialog().text()).toContain('nicht in seinen Ordner schreiben')
+    expect(dialog().text()).not.toContain('Update 27.02.01 installieren')
+    await click('Nach Updates suchen')
+    expect(dialog().text()).toContain('Neu in 27.02.01')
+
+    document.body.innerHTML = ''
+    clearMocks()
+    installMock([])
+    await start()
+    await click('Version 26.53.01')
+    expect(dialog().text()).toContain('powerCon ist aktuell')
+  })
+
   it('has the release notes also when the data cannot be read', async () => {
     mockIPC((cmd, args) => {
       const { id } = (args ?? {}) as { id?: string }

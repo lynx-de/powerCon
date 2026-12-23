@@ -110,6 +110,10 @@ pub fn run_app(session: Session) -> Result<(), String> {
             None
         }
     };
+    // Only the window that holds the lock: another one may be installing.
+    if _lock.is_some() {
+        session.cleanup_update();
+    }
     tauri::Builder::default()
         .setup(move |app| {
             watch(app.handle().clone(), dir);

@@ -143,6 +143,18 @@
     "en": "English"
   },
   "version": "Version {version}",
+  "update": {
+    "install": "Update {version} installieren",
+    "installing": "Update wird installiert…",
+    "installed": "Bitte neu starten",
+    "failed": "Update fehlgeschlagen",
+    "search": "Nach Updates suchen",
+    "retry": "Erneut versuchen",
+    "current": "powerCon ist aktuell",
+    "downloading": "Wird geladen… {percent} %",
+    "restart": "powerCon {version} ist installiert. Bitte powerCon neu starten.",
+    "byHand": "Von Hand aktualisieren:"
+  },
   "about": {
     "installed": "Installierte Version: {version}",
     "newIn": "Neu in {version}",
@@ -157,6 +169,15 @@
     }
   },
   "errors": {
+    "update_network": "Suche oder Download ist fehlgeschlagen. Besteht eine Internetverbindung? ({message})",
+    "update_release": "Das neueste Release kann dieses Programm nicht verwenden.",
+    "update_checksum": "Der Download ist beschädigt.",
+    "update_signature": "Die Signatur des Downloads ist ungültig. Es wurde nichts installiert.",
+    "update_io": "Das neue Programm konnte nicht abgelegt werden. ({message})",
+    "update_development": "Ein Entwicklungs-Build aktualisiert sich nicht selbst.",
+    "update_system": "Diese Installation aktualisiert die Paketverwaltung.",
+    "update_appimage": "Nur das AppImage aktualisiert sich selbst.",
+    "update_readonly": "powerCon darf nicht in seinen Ordner schreiben und kann sich deshalb nicht aktualisieren.",
     "name": "Der Name eines Stromkreises braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
     "number": "Eine Zählernummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
     "count": "Zu viele Daten: höchstens {circuits} Stromkreise und je Stromkreis {meters} Zähler und {readings} Ablesungen.",

@@ -1,5 +1,15 @@
 // What the commands answer (crates/engine/src/cmd). Dates are ISO text, values whole watt-hours.
 export interface Release { version: string, date: string, running: boolean, sections: { title: string, items: string[] }[] }
+export interface UpdateStatus {
+  state: 'idle' | 'searching' | 'current' | 'found' | 'installing' | 'installed' | 'failed'
+  release: { version: string, page: string, sections: Release['sections'] } | null
+  /** Of the download; null while unknown and while the program is swapped. */
+  percent: number | null
+  /** Why this program cannot install the release. */
+  blocked: AppError | null
+  /** Why the last install failed. */
+  error: AppError | null
+}
 export type Values = { '1.8.0': number } | { '1.8.1': number, '1.8.2': number }
 export type Register = '1.8.0' | '1.8.1' | '1.8.2'
 export type HtRegister = '1.8.1' | '1.8.2'

@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (release pipeline written)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-23 · **Change:** minor (update in the window)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -64,8 +64,8 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 - [ ] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27); written (`.github/workflows/ci.yml`), not yet run with a real tag
 - [ ] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
   - [x] `crates/update`: check, download with checksum and signature check, swap of the program file
-  - [ ] Commands to search, install and ask for the progress
-  - [ ] Version entry and dialog: search at the start and on request with animation, "Install update …", progress bar, notice to restart
+  - [x] Commands to search, install and ask for the progress
+  - [x] Version entry and dialog: search at the start and on request with animation, "Install update …", progress bar, notice to restart
   - [ ] Trial from one real release to the next
   - [ ] Into the `rust-release` and `rust-ui` skills, for our other apps with a public repository (D25)
 - [ ] Trial on Linux with GNOME and KDE
@@ -95,6 +95,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 | M5: update commands, menu entry and dialog with search, progress and restart notice |
 | 2026-12-22 | M5: `crates/update`, search, checked download and swap of the program file |
 | 2026-12-22 | M5: version entry in the menu and dialog with the release notes |
 | 2026-12-21 | M4: PostgreSQL, MySQL and MariaDB with TLS and the password in the keychain, `cargo xtask databases` |
@@ -108,6 +109,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-23 | minor | M5: update in the window done |
 | 2026-12-22 | minor | M5: `crates/update` done |
 | 2026-12-22 | minor | M5: release pipeline written, not yet run |
 | 2026-12-22 | minor | M5: version entry and release notes done |
