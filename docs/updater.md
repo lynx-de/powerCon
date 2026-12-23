@@ -2,7 +2,7 @@
 
 > **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-23 · **Change:** minor (commands and window built)
 
-Written for powerCon first and meant for all our Rust apps with a public repository. Built: the version entry, the dialog, `crates/update` and the commands. Not yet tried from one real release to the next. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
+Written for powerCon first and meant for all our Rust apps with a public repository. Built: the version entry, the dialog, `crates/update` and the commands. Tried on Linux from 26.52.02 to 26.52.03. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
 ## Goal
 
@@ -117,8 +117,8 @@ An app with a private repository, such as iRetroSync today, does not get the upd
 
 ## All our apps
 
-1. Build and try it in powerCon.
-2. Put it into the skills: the GitHub source into `assets/update.rs`, the version entry and the dialog as Vue components (today egui code), and the rule "updater only with a public repository; ask the owner for a private one".
+1. Build and try it in powerCon (done).
+2. Put it into the skills (done 2026-12-23, `rust-release`, `assets/update*`): the GitHub source into `assets/update.rs`, the version entry and the dialog as Vue components (today egui code), and the rule "updater only with a public repository; ask the owner for a private one".
 3. Every other app with a public repository copies them and sets its repository and name.
 
 The first version with the updater has to be installed by hand on every computer.
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-23 | minor | Tried from release to release; in the skills |
 | 2026-12-23 | minor | Commands, menu entry and dialog built |
 | 2026-12-22 | minor | `crates/update` built |
 | 2026-12-22 | minor | Format of the signed comment; release pipeline written |

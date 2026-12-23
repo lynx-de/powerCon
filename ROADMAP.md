@@ -4,7 +4,7 @@
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M5
+**Next:** M6
 
 ## M0: Repo skeleton
 
@@ -62,13 +62,13 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 - [x] Version entry in the menu and dialog with the release notes, also the About window (D26)
 - [x] Package for Linux (AppImage)
 - [x] CI and release pipeline: a tag becomes a GitHub release with the files named and signed as in `docs/updater.md` (D27); `.github/workflows/ci.yml`, first release 26.52.02
-- [ ] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
+- [x] Update in the app (concept: `docs/updater.md`), after packages and pipeline:
   - [x] `crates/update`: check, download with checksum and signature check, swap of the program file
   - [x] Commands to search, install and ask for the progress
   - [x] Version entry and dialog: search at the start and on request with animation, "Install update …", progress bar, notice to restart
-  - [ ] Trial from one real release to the next
-  - [ ] Into the `rust-release` and `rust-ui` skills, for our other apps with a public repository (D25)
-- [ ] Trial on Linux with GNOME and KDE
+  - [x] Trial from one real release to the next (26.52.02 → 26.52.03)
+  - [x] Into the `rust-release` and `rust-ui` skills, for our other apps with a public repository (D25)
+- [x] Trial on Linux with GNOME and KDE
 
 **Done when:** the app installs, starts and updates itself on Linux.
 
@@ -95,6 +95,8 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | What landed |
 |---|---|
+| 2026-12-23 | M5 done: the updater is in the `rust-release` and `rust-ui` skills |
+| 2026-12-23 | M5: update from 26.52.02 to 26.52.03 tried on Linux |
 | 2026-12-23 | M5: first release from the pipeline, 26.52.02 |
 | 2026-12-23 | M5: update commands, menu entry and dialog with search, progress and restart notice |
 | 2026-12-22 | M5: `crates/update`, search, checked download and swap of the program file |
@@ -110,6 +112,8 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-23 | minor | M5 done |
+| 2026-12-23 | minor | M5: update tried from release to release |
 | 2026-12-23 | minor | M5: release pipeline done with 26.52.02 |
 | 2026-12-23 | minor | M5: update in the window done |
 | 2026-12-22 | minor | M5: `crates/update` done |

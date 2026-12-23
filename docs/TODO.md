@@ -31,6 +31,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 | 21 | **Small findings from the reviews of `crates/update`** | Backend | ☐ Open |
+| 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ☐ Open |
 
 ---
 
@@ -228,5 +229,14 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 - Before M6: on Windows and macOS `target()` names the running program, so `powercon-cli run app.installUpdate` would put the window program in its place. Only the AppImage check keeps the command line out today.
 
 **How it was found.** Code and security review of `crates/update`, by reading; the deprecation by clippy.
+
+**Blocked on:** nothing
+
+<a id="22"></a>
+## 22. `rust-release` skill still describes egui apps — ☐ Open
+
+**What happens.** The updater, version entry and About dialog of the skill are now the Tauri ones, but `raise.rs`, `browser.rs`, "Report a problem" and parts of the restart and tray text are still egui code, although `rust-ui` decides for Tauri.
+
+**How it was found.** Moving the updater into the skill.
 
 **Blocked on:** nothing
