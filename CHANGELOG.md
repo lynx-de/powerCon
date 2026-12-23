@@ -2,6 +2,11 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
+## 26.52.03 — 2026-12-23
+
+### Changed
+- No changes to the app itself. This version tries out the update from one release to the next.
+
 ## 26.52.02 — 2026-12-22
 
 ### New
