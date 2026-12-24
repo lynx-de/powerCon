@@ -120,7 +120,7 @@ export const createStore = () => {
     try { useSettings(await run<Settings>('settings.change', params)) } catch (e) { s.settingsError = toAppError(e) }
   }
   /** Whether the storage was changed; why not is in `storageFailure`, also when the settings were left meanwhile. */
-  async function changeStorage (params: { server: Server | null, password?: string }) {
+  async function changeStorage (params: { server: Server | null, password?: string, local?: 'copy' | 'leave' }) {
     if (s.saving || s.switching) return false
     s.switching = { server: params.server }
     s.storageFailure = null

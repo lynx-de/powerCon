@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-22 · **Change:** minor (D29)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (D30)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -88,7 +88,7 @@ A changed host never gets the password of another one, and a connection that is 
 
 ## D22 — Changing the storage copies nothing (2026-12-21)
 
-As `concept.md` says. The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables; `storage.check` finds out without creating anything, though not whether every right the tables need is there (foreign keys on MySQL). The database is for powerCon alone: one with the `_sqlx_migrations` of another program is refused. MySQL and MariaDB cannot undo half a migration; such a database is refused with its own message and has to be emptied by hand, because tables in it may belong to somebody else. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
+Except from the local file to an empty server (D30). The new database must be reachable and not newer than the app before anything changes. The tables are created on the first use, so the database must exist and the user may create tables; `storage.check` finds out without creating anything, though not whether every right the tables need is there (foreign keys on MySQL). The database is for powerCon alone: one with the `_sqlx_migrations` of another program is refused. MySQL and MariaDB cannot undo half a migration; such a database is refused with its own message and has to be emptied by hand, because tables in it may belong to somebody else. The storage tests against the servers run with `cargo xtask databases` in Docker containers, not in `cargo xtask ci`, which needs no Docker.
 
 ## D23 — Only commands that need the data wait for each other (owner, 2026-12-21)
 
@@ -118,10 +118,17 @@ The window holds `window.lock` in the data folder; a second start writes its act
 
 The image holds only the program; WebKitGTK 4.1 and GTK 3 come from the system, as in iRetroSync. Bundling them would make the image many times larger and leave their security updates to us. A system without `webkit2gtk-4.1` cannot start it, and a release must be built on a system no newer than the oldest one it should run on.
 
+## D30 — The local data moves to an empty server, once and in one direction (owner, 2026-12-24)
+
+Who starts locally and moves to a server later should not type everything in again. `storage.change` asks when the local file in use holds circuits and the database on the server holds none; `local` answers `copy` or `leave`. The copy is one transaction on the server and goes only into an empty database, so nothing is merged or overwritten. The local file is locked until the settings name the server, and stays as it was. When the connection ends just as the copy is saved, or the settings cannot be saved, the copy may be on the server while the app still uses the file; the next change to that server finds data there and uses it without copying. Entries made locally in between are then missing on the server, and so are those of a second powerCon that was already running on the local file: it notices the change only when it starts again.
+
+A sync in both directions was designed first and dropped by the owner as too much: it needs the last common state, rules for conflicts and a dialog for them.
+
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | D30: local data moves to an empty server; D22 adjusted |
 | 2026-12-22 | minor | D29: AppImage with the system's WebKitGTK |
 | 2026-12-22 | minor | D28: one window per data folder |
 | 2026-12-22 | minor | D25: update from GitHub Releases; D26: version entry in the menu; D27: signed updates |

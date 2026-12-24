@@ -398,6 +398,60 @@ describe('the window', () => {
     expect(page.text()).toContain('Auf diesem Computer')
   })
 
+  it('asks whether an empty server takes the local data', async () => {
+    installMock()
+    await start()
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    const sent: unknown[] = []
+    tauri.invoke = (cmd, args) => {
+      const { id, params } = (args ?? {}) as { id?: string, params?: { local?: string, password?: string } }
+      if (id === 'storage.change') sent.push([params?.local, params?.password])
+      return invoke(cmd, args)
+    }
+    await click('Einstellungen')
+    await click('PostgreSQL')
+    await type('Server', 'db.local')
+    await type('Datenbank', 'powercon')
+    await type('Benutzer', 'ich')
+    await type('Passwort', 'geheim')
+    await click('Diesen Speicherort verwenden')
+    expect(dialog().text()).toContain('Auf diesem Computer gibt es Stromkreise (')
+    await click('Abbrechen')
+    expect(page.text()).not.toContain('Speicherort gewechselt')
+    await click('Diesen Speicherort verwenden')
+    await click('Kopieren und wechseln')
+    expect(page.text()).toContain('Daten kopiert und Speicherort gewechselt')
+    expect(sent).toEqual([[undefined, 'geheim'], [undefined, 'geheim'], ['copy', 'geheim']])
+    await click('Auf diesem Computer')
+    await click('Diesen Speicherort verwenden')
+    await click('PostgreSQL')
+    await type('Server', 'db.local')
+    await type('Datenbank', 'powercon')
+    await type('Benutzer', 'ich')
+    await click('Diesen Speicherort verwenden')
+    await click('Leer beginnen')
+    expect(sent.at(-1)).toEqual(['leave', undefined])
+  })
+
+  it('does not keep the question about the local data after the settings were left', async () => {
+    installMock()
+    await start()
+    const { release } = holdBack('storage.change')
+    await click('Einstellungen')
+    await click('PostgreSQL')
+    await type('Server', 'db.local')
+    await type('Datenbank', 'powercon')
+    await type('Benutzer', 'ich')
+    await click('Diesen Speicherort verwenden')
+    await openRead()
+    await release()
+    expect(page.find('[role="alert"]').text()).toContain('Der Speicherort wurde nicht gewechselt. Die Datenbank auf dem Server ist leer')
+    await click('Einstellungen')
+    expect(page.text()).not.toContain('Kopieren und wechseln')
+    expect(page.find<HTMLInputElement>('.v-card input[type="text"]').element.value).toBe('db.local')
+  })
+
   it('says where entries go while a new storage connects, and then shows nothing of the old one', async () => {
     installMock()
     await start()

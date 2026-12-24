@@ -1,6 +1,6 @@
 # powerCon: concept
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-21 · **Change:** minor (worked example for prices)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (local data moves to a server)
 
 ## Purpose
 
@@ -25,13 +25,13 @@ Source: `Aufgabe.md`. Layout: draft B of `design/entwuerfe.html`, chosen by the 
 - Correct and delete readings. A correction is checked against the readings before and after it.
 - Keep price periods per circuit.
 - Show per circuit and for all circuits: consumption and cost per reading year, split into HT, NT and normal; comparison with the previous year; average per day; NT share; distribution over the circuits.
-- Store the data locally (SQLite) or on a MySQL, MariaDB or PostgreSQL server.
+- Store the data locally (SQLite) or on a MySQL, MariaDB or PostgreSQL server. Moving from the local file to an empty database on a server can take the data along.
 - German and English. The language follows the system, with a setting to override it.
 - Linux, macOS and Windows.
 
 ## What it does not do
 
-Feed-in (2.8.0), reading meters automatically, import and export, user accounts, forecasts, working offline against a remote database, copying data from one storage to another. A meter that rolls over is handled as a replacement with the same number.
+Feed-in (2.8.0), reading meters automatically, import and export, user accounts, forecasts, working offline against a remote database, keeping two storages in step, copying data from a server back to the computer. A meter that rolls over is handled as a replacement with the same number.
 
 ## Window
 
@@ -100,6 +100,7 @@ Recorded in `decisions.md`.
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | Local data can be copied to an empty server (D30) |
 | 2026-12-21 | minor | Worked example for prices |
 | 2026-12-21 | minor | Incomplete reading years (D10) |
 | 2026-12-21 | major | Evaluation per reading year instead of per month (D7) |

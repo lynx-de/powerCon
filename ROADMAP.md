@@ -1,6 +1,6 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-23 · **Change:** minor (update in the window)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (local data moves to a server)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
@@ -89,12 +89,13 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 ## Later, not planned
 
-Copying local data to a server, import and export, feed-in (2.8.0), reading meters automatically, forecasts.
+Copying data from a server back to the computer, sync, import and export, feed-in (2.8.0), reading meters automatically, forecasts.
 
 ## Progress log
 
 | Date | What landed |
 |---|---|
+| 2026-12-24 | Local data can be copied to an empty server when changing the storage (D30) |
 | 2026-12-23 | M5 done: the updater is in the `rust-release` and `rust-ui` skills |
 | 2026-12-23 | M5: update from 26.52.02 to 26.52.03 tried on Linux |
 | 2026-12-23 | M5: first release from the pipeline, 26.52.02 |
@@ -112,6 +113,7 @@ Copying local data to a server, import and export, feed-in (2.8.0), reading mete
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | Copying local data to a server done, outside the milestones |
 | 2026-12-23 | minor | M5 done |
 | 2026-12-23 | minor | M5: update tried from release to release |
 | 2026-12-23 | minor | M5: release pipeline done with 26.52.02 |

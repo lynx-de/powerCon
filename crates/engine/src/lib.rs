@@ -50,6 +50,14 @@ pub enum Error {
     Config(std::io::Error),
     #[error("keychain of the system: {0}")]
     Keychain(String),
+    #[error(
+        "this computer holds {circuits} circuit(s), {meters} meter(s), {readings} reading(s) and {prices} price \
+         period(s) and the database on the server is empty; repeat with \"local\": \"copy\" to take them along or \
+         \"leave\" to start empty"
+    )]
+    LocalData { circuits: usize, meters: usize, readings: usize, prices: usize },
+    #[error("the database on the server already holds data; nothing was copied")]
+    NotEmpty,
     #[error("the storage was changed in the meantime; nothing was done")]
     Switched,
     /// Data of one circuit fails a sum over all of them.
@@ -84,6 +92,11 @@ impl Error {
             Error::NoDataDir => ("no_data_dir", json!({})),
             Error::Config(_) => ("config", json!({})),
             Error::Keychain(_) => ("keychain", json!({})),
+            Error::LocalData { circuits, meters, readings, prices } => (
+                "local_data",
+                json!({ "circuits": circuits, "meters": meters, "readings": readings, "prices": prices }),
+            ),
+            Error::NotEmpty => ("not_empty", json!({})),
             Error::Switched => ("switched", json!({})),
             Error::Store(e) => match e {
                 S::NotFound(..) => ("not_found", json!({})),
@@ -686,6 +699,8 @@ mod tests {
             powercon_store::Error::Unconfirmed.into(),
             powercon_store::Error::Denied(a()).into(),
             powercon_store::Error::Foreign.into(),
+            Error::LocalData { circuits: 1, meters: 1, readings: 1, prices: 1 },
+            Error::NotEmpty,
             powercon_store::Error::Half.into(),
             powercon_store::Error::Count.into(),
             M::Name.into(),

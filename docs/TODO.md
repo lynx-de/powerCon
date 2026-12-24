@@ -32,6 +32,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 | 21 | **Small findings from the reviews of `crates/update`** | Backend | ☐ Open |
 | 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ☐ Open |
+| 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ☐ Open |
 
 ---
 
@@ -238,5 +239,14 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 **What happens.** The updater, version entry and About dialog of the skill are now the Tauri ones, but `raise.rs`, `browser.rs`, "Report a problem" and parts of the restart and tray text are still egui code, although `rust-ui` decides for Tauri.
 
 **How it was found.** Moving the updater into the skill.
+
+**Blocked on:** nothing
+
+<a id="23"></a>
+## 23. A running powerCon keeps its storage when another one changes it — ☐ Open
+
+**What happens.** `Session` opens the database once and keeps it. When `powercon-cli run storage.change` switches the storage while the window runs, the window goes on writing to the old one until it is restarted. After a copy to a server (D30) such entries are missing there.
+
+**How it was found.** Security review of the copy to a server, by reading.
 
 **Blocked on:** nothing

@@ -33,9 +33,14 @@ function fill (server: Server | null) {
 }
 // Settings may be opened while a change is on its way or after it failed: then they show where it was to go.
 fill((s.switching ?? s.storageFailure ?? s.settings).server)
+// The password typed for it is gone, so an answer now could not connect; the button asks again.
+if (s.storageFailure?.error.code === 'local_data') s.storageFailure = null
 watch(() => JSON.stringify(s.settings.server), () => fill(s.settings.server))
 watch([kind, host, port, database, user, password, tls], () => { checked.value = false; error.value = null; s.storageFailure = null })
-const shown = computed(() => error.value ?? s.storageFailure?.error)
+const failure = computed(() => error.value ?? s.storageFailure?.error)
+/** The server is empty and this computer has data: a question, not an error. */
+const question = computed(() => (failure.value?.code === 'local_data' ? failure.value : null))
+const shown = computed(() => (question.value ? null : failure.value))
 const usualPort = computed(() => (kind.value === 'postgres' ? 5432 : 3306))
 const required = (v: string) => !!v?.trim() || t('required')
 const portRule = (v: string) => !v.trim() || (/^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 65535) || t('storage.portInvalid')
@@ -55,10 +60,10 @@ async function attempt (step: () => Promise<void>) {
   try { await step() } catch (e) { error.value = toAppError(e) } finally { busy.value = false }
 }
 const check = () => attempt(async () => { await run('storage.check', params()); checked.value = true })
-const use = () => attempt(async () => {
-  if (!await props.store.changeStorage(params())) return
+const use = (local?: 'copy' | 'leave') => attempt(async () => {
+  if (!await props.store.changeStorage({ ...params(), local })) return
   password.value = ''
-  props.store.toast(t('storage.used'))
+  props.store.toast(t(local === 'copy' ? 'storage.copied' : 'storage.used'))
 })
 </script>
 
@@ -90,8 +95,20 @@ const use = () => attempt(async () => {
     <v-alert v-else-if="checked" type="success" class="note">{{ t('storage.checked') }}</v-alert>
     <div class="actions">
       <v-btn v-if="kind !== 'local'" variant="outlined" :loading="busy || !!s.switching" @click="check">{{ t('storage.check') }}</v-btn>
-      <v-btn color="accent" :loading="busy || !!s.switching" :disabled="s.saving" @click="use">{{ t('storage.use') }}</v-btn>
+      <v-btn color="accent" :loading="busy || !!s.switching" :disabled="s.saving" @click="use()">{{ t('storage.use') }}</v-btn>
     </div>
+    <v-dialog :model-value="!!question" :aria-label="t('storage.takeTitle')" @update:model-value="s.storageFailure = null">
+      <v-card v-if="question">
+        <h2 class="text-title-lg">{{ t('storage.takeTitle') }}</h2>
+        <p class="note">{{ errorText(question) }}</p>
+        <p class="note">{{ t('storage.takeNote') }}</p>
+        <div class="actions end">
+          <v-btn variant="text" @click="s.storageFailure = null">{{ t('cancel') }}</v-btn>
+          <v-btn variant="outlined" @click="use('leave')">{{ t('storage.leave') }}</v-btn>
+          <v-btn color="primary" @click="use('copy')">{{ t('storage.copy') }}</v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -101,4 +118,5 @@ const use = () => attempt(async () => {
 .row { display: flex; gap: var(--space-12); }
 .port { flex: 0 0 140px; }
 .actions { display: flex; gap: var(--space-12); margin-top: var(--space-16); }
+.end { flex-wrap: wrap; justify-content: flex-end; }
 </style>

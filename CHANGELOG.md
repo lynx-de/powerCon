@@ -2,6 +2,11 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
+## Unreleased
+
+### New
+- Changing the storage from this computer to an empty database on a server offers to copy the local data there. The local data stays as it was.
+
 ## 26.52.03 — 2026-12-23
 
 ### Changed

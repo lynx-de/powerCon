@@ -526,6 +526,24 @@ impl Tx<'_> {
         Ok(rows)
     }
 
+    /// Copies every circuit with its meters, readings and price periods to another database; the ids there are new.
+    // shortcut: one round trip per row; insert many at once when somebody has tens of thousands of readings.
+    pub fn copy_to(&mut self, target: &mut Tx) -> Result<(), Error> {
+        for (circuit, name) in self.circuits()? {
+            let new = target.insert_circuit(&name)?;
+            for m in self.meters(circuit)? {
+                let meter = target.insert_meter(new, &m)?;
+                for r in &m.readings {
+                    target.insert_reading(meter, r.date, r.values)?;
+                }
+            }
+            for p in self.prices(circuit)? {
+                target.insert_price(new, &p)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn circuit_name(&mut self, id: i64) -> Result<String, Error> {
         self.one("circuit", "SELECT name FROM circuit WHERE id = ?", id)
     }
@@ -784,12 +802,61 @@ mod tests {
         tx.commit().unwrap();
     }
 
+    /// As `keeps_everything`: takes over all of a local file, with other ids. Leaves the database empty.
+    fn takes_a_copy(open: &dyn Fn() -> Store) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut file = Store::open(&dir.path().join("p.db")).unwrap();
+        let mut from = file.begin().unwrap();
+        let gone = from.insert_circuit("gone").unwrap();
+        from.delete_circuit(gone).unwrap();
+        let (day, later) = (date!(2026 - 02 - 01), date!(2026 - 03 - 01));
+        let a = from.insert_circuit("Wärmepumpe").unwrap();
+        let old = from.insert_meter(a, &sample()).unwrap();
+        from.insert_reading(old, day, Values::HtNt { first: 10, second: 20 }).unwrap();
+        let (number, start) = ("B".into(), Values::Normal { total: 7 });
+        let used = Meter { number, start, ht: HtRegister::First, installed: later, removed: None, ..sample() };
+        let used = from.insert_meter(a, &used).unwrap();
+        from.insert_reading(used, date!(2026 - 04 - 01), Values::Normal { total: 9 }).unwrap();
+        let energy = Energy::HtNt { ht: 300_000, nt: 200_000 };
+        from.insert_price(a, &Price { id: 0, from: day, energy, base: 9 }).unwrap();
+        from.insert_price(a, &Price { id: 0, from: later, energy: Energy::Single { normal: 1 }, base: 0 }).unwrap();
+        from.insert_circuit("leer").unwrap();
+
+        /// Everything but the ids.
+        fn all(tx: &mut Tx) -> Vec<(String, Vec<Meter>, Vec<Price>)> {
+            let circuits = tx.circuits().unwrap();
+            let without_ids = |(id, name)| {
+                let (mut meters, mut prices) = (tx.meters(id).unwrap(), tx.prices(id).unwrap());
+                for m in &mut meters {
+                    m.id = 0;
+                    m.readings.iter_mut().for_each(|r| r.id = 0);
+                }
+                prices.iter_mut().for_each(|p| p.id = 0);
+                (name, meters, prices)
+            };
+            circuits.into_iter().map(without_ids).collect()
+        }
+        let mut store = open();
+        let mut to = store.begin().unwrap();
+        from.copy_to(&mut to).unwrap();
+        to.commit().unwrap();
+        let mut to = store.begin().unwrap();
+        let copy = all(&mut to);
+        assert_eq!((copy.len(), copy[0].1.len(), copy[0].2.len()), (2, 2, 2));
+        assert_eq!(copy, all(&mut from), "and the file still has it");
+        for (id, _) in to.circuits().unwrap() {
+            to.delete_circuit(id).unwrap();
+        }
+        to.commit().unwrap();
+    }
+
     #[test]
     fn sqlite() {
         let dir = tempfile::tempdir().unwrap();
         let open = || Store::open(&dir.path().join("new/powercon.db")).unwrap();
         keeps_everything(&open);
         undoes_what_is_not_committed(&open);
+        takes_a_copy(&open);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -870,6 +937,7 @@ mod tests {
         let open = || Store::connect(server, Some(password)).unwrap();
         keeps_everything(&open);
         undoes_what_is_not_committed(&open);
+        takes_a_copy(&open);
 
         // A connection that ended while the app was idle is replaced.
         let (mut store, mut other) = (open(), open());

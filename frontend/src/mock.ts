@@ -216,7 +216,13 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     'settings.reset': () => (settings = { language: null, accent: null, dark: null, server: null }),
     // A server named "offline" cannot be reached.
     'storage.check': p => (p.server.host === 'offline' ? refuse('unreachable') : null),
-    'storage.change': p => { if (p.server?.host === 'offline') refuse('unreachable'); return (settings = { ...settings, server: p.server }) },
+    'storage.change': p => {
+      if (p.server?.host === 'offline') refuse('unreachable')
+      const meters = circuits.flatMap(c => c.meters)
+      const count = { circuits: circuits.length, meters: meters.length, readings: meters.flatMap(m => m.readings).length, prices: circuits.flatMap(c => c.prices).length }
+      if (p.server && !settings.server && !p.local && circuits.length) refuse('local_data', count)
+      return (settings = { ...settings, server: p.server })
+    },
   }
   mockIPC((cmd, args) => {
     if (cmd === 'appearance') return look
