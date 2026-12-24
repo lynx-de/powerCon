@@ -28,7 +28,7 @@ function create () { dialog.value++; isCreating.value = true }
 
 function lastYear (c: Circuit) {
   const y = c.years.years.at(-1)
-  if (!y) return t('nav.noYear')
+  if (!y) return c.unreadable ? '' : t('nav.noYear')
   return `${y.year}: ${kwh(y.total, 0)}, ${y.cost && !y.price_missing ? euro(y.cost.total) : t(y.cost ? 'cost.partly' : 'cost.missing')}`
 }
 
@@ -66,6 +66,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
       </template>
     </v-navigation-drawer>
     <v-main>
+      <v-alert v-if="s.isMoved" type="warning" closable :close-label="t('close')" class="ma-4" @click:close="s.isMoved = false">{{ t('storage.moved') }}</v-alert>
       <v-alert v-if="s.broken" type="error" class="ma-4">
         {{ errorText(s.broken) }} {{ t('settings.replaceHint') }}
         <template #append><v-btn variant="outlined" :disabled="s.saving" @click="store.resetSettings">{{ t('settings.replace') }}</v-btn></template>

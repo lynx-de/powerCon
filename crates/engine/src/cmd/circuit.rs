@@ -98,11 +98,14 @@ fn delete(s: &Session, p: &Value) -> Result<Value, Error> {
     let mut store = s.lock()?;
     let mut tx = s.begin(&mut store)?;
     let name = tx.circuit_name(p.circuit)?;
-    let meters = tx.meters(p.circuit)?;
-    let prices = tx.prices(p.circuit)?.len();
-    if !p.confirm && (!meters.is_empty() || prices > 0) {
-        let readings = meters.iter().map(|m| m.readings.len()).sum();
-        return Err(Error::Confirm { name, meters: meters.len(), readings, prices });
+    // Confirmed, it also deletes what cannot be read.
+    if !p.confirm {
+        let meters = tx.meters(p.circuit)?;
+        let prices = tx.prices(p.circuit)?.len();
+        if !meters.is_empty() || prices > 0 {
+            let readings = meters.iter().map(|m| m.readings.len()).sum();
+            return Err(Error::Confirm { name, meters: meters.len(), readings, prices });
+        }
     }
     tx.delete_circuit(p.circuit)?;
     tx.commit()?;

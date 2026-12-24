@@ -47,6 +47,7 @@ pub fn commands() -> &'static [CommandSpec] {
         settings::RESET,
         storage::CHECK,
         storage::CHANGE,
+        storage::REOPEN,
     ]
 }
 

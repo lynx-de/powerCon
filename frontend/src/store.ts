@@ -33,6 +33,8 @@ export const createStore = () => {
     storageFailure: null as { server: Server | null, error: AppError } | null,
     /** How often another storage took the place; what a page keeps of the old one goes with it. */
     generation: 0,
+    /** Another powerCon changed the storage and this window has followed; until the user closes the note. */
+    isMoved: false,
     /** Readings are being saved one by one; the storage must not change in between. */
     saving: false,
     toast: null as { id: number, text: string } | null,
@@ -40,16 +42,21 @@ export const createStore = () => {
     high: null as { circuit: number, high: High } | null,
   })
 
+  /** An error of its data stays with the circuit; one of the connection or the storage is about all of them. */
   async function circuit ({ id, name }: { id: number, name: string }): Promise<Circuit> {
-    const { meters } = await run<{ meters: Meter[] }>('circuit.show', { circuit: id })
-    let prices: Price[] = []
+    const c: Circuit = { id, name, meters: [], prices: [], years: { years: [], open_since: null }, entries: [], error: null, unreadable: true }
     try {
-      prices = await run<Price[]>('price.list', { circuit: id })
+      c.meters = (await run<{ meters: Meter[] }>('circuit.show', { circuit: id })).meters
+      c.unreadable = false
+      c.prices = await run<Price[]>('price.list', { circuit: id })
       const years = await run<Years>('consumption.years', { circuit: id })
-      return { id, name, meters, prices, years, entries: await run<Entry[]>('consumption.entries', { circuit: id }), error: null }
+      c.entries = await run<Entry[]>('consumption.entries', { circuit: id })
+      c.years = years
     } catch (e) {
-      return { id, name, meters, prices, years: { years: [], open_since: null }, entries: [], error: toAppError(e) }
+      c.error = toAppError(e)
+      if (['switched', 'unreachable', 'tls', 'login', 'busy', 'denied'].includes(c.error.code)) throw c.error
     }
+    return c
   }
 
   let loads = 0
@@ -58,7 +65,11 @@ export const createStore = () => {
     try {
       const list = await run<{ id: number, name: string }[]>('circuit.list')
       const circuits = await Promise.all(list.map(circuit))
-      const totals = await run<TotalYear[]>('consumption.all').then(years => ({ years, error: null }), e => ({ years: [], error: toAppError(e) }))
+      const totals = await run<TotalYear[]>('consumption.all').then(years => ({ years, error: null }), e => {
+        const error = toAppError(e)
+        if (error.code === 'switched') throw error
+        return { years: [], error }
+      })
       if (own !== loads) return // a newer one is on its way
       s.circuits = circuits
       s.totals = totals.years
@@ -67,9 +78,31 @@ export const createStore = () => {
       s.error = null
     } catch (e) {
       if (own !== loads) return
-      s.error = toAppError(e)
+      const error = toAppError(e)
+      if (error.code === 'switched') return reopen()
+      s.error = error
     }
     s.loaded = true
+  }
+
+  let reopening: Promise<void> | null = null
+  /** After the error `switched`: drops what belongs to the old storage and reads the new one. */
+  function reopen () { return reopening ??= readAgain() }
+  async function readAgain () {
+    forgetData()
+    try {
+      // null: this window changed it itself.
+      const settings = await run<Settings | null>('storage.reopen')
+      if (settings) {
+        useSettings(settings)
+        s.isMoved = true
+      }
+    } catch (e) {
+      s.error = toAppError(e)
+      s.loaded = true
+      return
+    } finally { reopening = null }
+    await load()
   }
 
   function toast (text: string) { s.toast = { id: (s.toast?.id ?? 0) + 1, text } }
@@ -77,7 +110,9 @@ export const createStore = () => {
   /** Runs a command that changes data. Rejects with why it was refused; then nothing has changed, or it is not known. */
   async function change<T = unknown> (id: string, params: unknown): Promise<T> {
     const result = await run<T>(id, params).catch(async (e: unknown) => {
-      if (toAppError(e).code === 'unconfirmed') await load() // shows whether it is there
+      const { code } = toAppError(e)
+      if (code === 'unconfirmed') await load() // shows whether it is there
+      if (code === 'switched') await reopen()
       throw e
     })
     s.high = null
@@ -103,7 +138,10 @@ export const createStore = () => {
     }
   }
   /** Its ids mean something else in the new storage, so nobody may click on it any more. */
-  function forgetData () { Object.assign(s, { circuits: [], totals: [], loaded: false, high: null, generation: s.generation + 1 }) }
+  function forgetData () {
+    loads++ // what a load still running brings is from the old one
+    Object.assign(s, { circuits: [], totals: [], loaded: false, high: null, generation: s.generation + 1 })
+  }
   async function resetSettings () {
     if (s.saving || s.switching) return
     s.switching = { server: null }
@@ -113,6 +151,7 @@ export const createStore = () => {
       s.broken = toAppError(e)
       return
     } finally { s.switching = null }
+    s.isMoved = false
     forgetData()
     await load()
   }
@@ -130,6 +169,7 @@ export const createStore = () => {
       s.storageFailure = { server: params.server, error: toAppError(e) }
       return false
     } finally { s.switching = null }
+    s.isMoved = false
     forgetData()
     await load()
     return true
@@ -186,6 +226,6 @@ export const createStore = () => {
     s.chosen = chosen
   }
 
-  return { s, load, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, loadReleases, searchUpdate, installUpdate, readLook, open }
+  return { s, load, reopen, toast, change, warn, loadSettings, resetSettings, changeSettings, changeStorage, loadReleases, searchUpdate, installUpdate, readLook, open }
 }
 export type Store = ReturnType<typeof createStore>

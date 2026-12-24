@@ -25,6 +25,23 @@ pub const CHANGE: CommandSpec = CommandSpec {
              — needed when the server is empty and the local file in use is not",
     run: change,
 };
+pub const REOPEN: CommandSpec = CommandSpec {
+    id: "storage.reopen",
+    label: "Go on with the storage another powerCon changed to; answers the settings, or null when it has not changed",
+    params: "",
+    run: reopen,
+};
+
+fn reopen(s: &Session, _: &Value) -> Result<Value, Error> {
+    let mut store = s.lock_to_switch();
+    let settings = Settings::load(&s.config_dir)?;
+    if store.as_ref().is_none_or(|store| store.server() == settings.server.as_ref()) {
+        return Ok(Value::Null);
+    }
+    // Opened by the next command.
+    s.switch(&mut store, None);
+    Ok(json!(settings))
+}
 
 /// The given password, else the kept one.
 fn password(s: &Session, server: &Server, given: Option<String>) -> Result<Option<String>, Error> {

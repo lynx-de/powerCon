@@ -216,6 +216,7 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
     'settings.reset': () => (settings = { language: null, accent: null, dark: null, server: null }),
     // A server named "offline" cannot be reached.
     'storage.check': p => (p.server.host === 'offline' ? refuse('unreachable') : null),
+    'storage.reopen': () => settings,
     'storage.change': p => {
       if (p.server?.host === 'offline') refuse('unreachable')
       const meters = circuits.flatMap(c => c.meters)

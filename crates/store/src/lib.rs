@@ -291,6 +291,11 @@ impl Store {
         }
     }
 
+    /// The server it is on; None for a file.
+    pub fn server(&self) -> Option<&Server> {
+        self.server.as_ref().map(|(server, _)| server)
+    }
+
     /// Begins a transaction that may write. It takes the write lock at once, so what a command read and checked
     /// is still true when it writes, also with a second powerCon on the same database.
     pub fn begin(&mut self) -> Result<Tx<'_>, Error> {

@@ -63,4 +63,6 @@ export interface Circuit {
   prices: Price[]
   /** Why the consumption cannot be calculated. */
   error: AppError | null
+  /** Not even the meters can be read: `meters` is empty, but there may be some. */
+  unreadable: boolean
 }

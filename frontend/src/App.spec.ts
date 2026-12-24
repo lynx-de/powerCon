@@ -354,6 +354,71 @@ describe('the window', () => {
     expect(page.text()).toContain('Auch die Preiszeiträume werden gelöscht.')
   })
 
+  /** Answers a command with an error where `refuse` names one; `sent` lists every command. */
+  function refuseWhere (refuse: (id: string, params?: { circuit?: number }) => object | undefined) {
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
+    const invoke = tauri.invoke
+    const sent: string[] = []
+    tauri.invoke = (cmd, args) => {
+      const { id = '', params } = (args ?? {}) as { id?: string, params?: { circuit?: number } }
+      sent.push(id)
+      const error = refuse(id, params)
+      return error ? Promise.reject(error) : invoke(cmd, args)
+    }
+    return sent
+  }
+
+  it('loads the other circuits when the meters of one cannot be read, and lets it be deleted', async () => {
+    const data = sample()
+    installMock(data)
+    refuseWhere((id, params) => (id === 'circuit.show' && params?.circuit === 1 ? { code: 'storage', args: {}, message: 'bad row' } : undefined))
+    await start()
+    expect(page.find('.v-navigation-drawer').text()).toContain('Wallbox')
+    expect(page.find('[role="alert"]').text()).toContain('bad row')
+    expect(page.text(), 'unknown is not none').not.toContain('Zähler anlegen')
+    await click('Ablesen')
+    expect(page.find('[aria-label="Wallbox"]').exists()).toBe(true)
+    expect(page.find('.v-alert').text(), 'missing here').toContain('Haushalt: Die Daten')
+    await click('Haushalt', '.v-navigation-drawer .v-list-item')
+    await click('Mehr zum Stromkreis')
+    await click('Stromkreis löschen')
+    expect(dialog().text()).toContain('Wie viele es sind, lässt sich nicht lesen.')
+    expect(dialog().text()).not.toContain('0 Zähler')
+    await submit()
+    expect(data.map(c => c.name)).toEqual(['Wallbox'])
+  })
+
+  it('takes a lost connection for no fault of a circuit', async () => {
+    installMock()
+    refuseWhere(id => (id === 'circuit.show' ? { code: 'unreachable', args: {}, message: 'gone' } : undefined))
+    await start()
+    expect(page.findAll('[role="alert"]').map(a => a.text())).toEqual([expect.stringContaining('nicht erreichbar: gone')])
+    expect(page.text()).toContain('Speicherort ändern')
+  })
+
+  it('follows a storage that another powerCon changed and sends it nothing typed for the old one', async () => {
+    const data = sample()
+    installMock(data)
+    await start()
+    await click('Ablesen')
+    await type('1.8.0', '5.000')
+    await type('1.8.1 HT', '3.100')
+    await type('1.8.2 NT', '1.700')
+    let isOld = true
+    const sent = refuseWhere(id => {
+      if (id === 'storage.reopen') isOld = false
+      return isOld && /^(circuit|reading|price|consumption)/.test(id) ? { code: 'switched', args: {}, message: '' } : undefined
+    })
+    await click('2 Ablesungen speichern')
+    expect(sent.filter(id => id === 'reading.create')).toHaveLength(1)
+    expect(sent.filter(id => id === 'storage.reopen')).toHaveLength(1)
+    expect(data[1]?.meters[0]?.readings).toHaveLength(2)
+    expect(page.find<HTMLInputElement>('[aria-label="Wallbox"] input').element.value).toBe('')
+    expect(page.find('.v-alert').text()).toContain('Der Speicherort wurde außerhalb dieses Fensters gewechselt')
+    await click('Schließen')
+    expect(page.find('.v-alert').exists()).toBe(false)
+  })
+
   it('offers the entries of a row menu as menu items', async () => {
     installMock()
     await start()

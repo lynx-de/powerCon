@@ -37,7 +37,7 @@ function remove (p: Price) {
     <header class="head">
       <h1 class="text-title-lg">{{ t('price.title') }}</h1>
       <v-spacer />
-      <v-btn v-if="circuit" color="accent" :prepend-icon="mdiPlus" @click="edit()">{{ t('price.create') }}</v-btn>
+      <v-btn v-if="circuit && !circuit.unreadable" color="accent" :prepend-icon="mdiPlus" @click="edit()">{{ t('price.create') }}</v-btn>
     </header>
     <p v-if="!circuit" class="text-body text-muted">{{ t('price.noCircuit') }}</p>
     <template v-else>

@@ -7,6 +7,10 @@ Versions are tags (`YY.WW.NN`) on main.
 ### New
 - Changing the storage from this computer to an empty database on a server offers to copy the local data there. The local data stays as it was.
 
+### Fixed
+- When the command line changes the storage while the window is open, the window no longer goes on writing to the old one. It follows with its next action and says so.
+- A circuit whose meters cannot be read no longer keeps the other circuits from loading, and it can be deleted.
+
 ## 26.52.03 — 2026-12-23
 
 ### Changed

@@ -36,7 +36,8 @@
     "readings": "{n} Ablesung | {n} Ablesungen",
     "deleteText": "Damit werden {meters} und {readings} gelöscht. Das lässt sich nicht rückgängig machen.",
     "deletePrices": "Auch {n} Preiszeitraum wird gelöscht. | Auch {n} Preiszeiträume werden gelöscht.",
-    "deleteAllPrices": "Auch die Preiszeiträume werden gelöscht."
+    "deleteAllPrices": "Auch die Preiszeiträume werden gelöscht.",
+    "deleteUnreadable": "Damit werden alle Zähler, Ablesungen und Preiszeiträume gelöscht. Wie viele es sind, lässt sich nicht lesen. Das lässt sich nicht rückgängig machen."
   },
   "kind": {
     "normal": "Normal",
@@ -289,6 +290,7 @@
     "openSettings": "Speicherort ändern",
     "switching": "Der Speicherort wird gewechselt. Ablesungen lassen sich solange nicht speichern; alles andere Eingegebene landet noch am bisherigen.",
     "failed": "Der Speicherort wurde nicht gewechselt.",
+    "moved": "Der Speicherort wurde außerhalb dieses Fensters gewechselt. Dieses Fenster nutzt jetzt den neuen. Was noch nicht gespeichert war, wurde verworfen.",
     "tls": "Verbindung",
     "unchecked": "Verschlüsselt, Zertifikat nicht prüfen",
     "off": "Ohne Verschlüsselung",

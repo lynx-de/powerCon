@@ -24,6 +24,7 @@ const failed = ref<AppError | null>(null)
 onActivated(() => { if (!Object.keys(typed).length) day.value = date(today()) })
 
 const rows = computed(() => s.circuits.flatMap(c => c.meters.filter(m => !m.removed).map(meter => ({ circuit: c, meter }))))
+const unreadable = computed(() => s.circuits.flatMap(c => (c.unreadable && c.error ? [{ ...c.error, args: { ...c.error.args, circuit: c.name } }] : [])))
 const textsOf = (m: Meter) => registers(kindOf(m.start)).map((_, i) => typed[m.id]?.[i] ?? '')
 function type (m: Meter, at: number, text: string) { typed[m.id] = textsOf(m).map((old, i) => (i === at ? text : old)) }
 
@@ -39,7 +40,11 @@ async function check (m: Meter): Promise<Message | undefined> {
     const { since_last: since, unusually_high: high } = await run<Check>('reading.check', { meter: m.id, date: on, values })
     if (high) return { tone: 'warning', text: highText(high) }
     return { tone: 'ok', text: since ? t('read.ok', { total: kwh(since.total), from: date(since.from), perDay: kwh(since.per_day) }) : '' }
-  } catch (e) { return { tone: 'error', text: errorText(toAppError(e)) } }
+  } catch (e) {
+    const error = toAppError(e)
+    if (error.code === 'switched') void props.store.reopen()
+    return { tone: 'error', text: errorText(error) }
+  }
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -69,13 +74,20 @@ async function save () {
   failed.value = null
   let saved = 0
   const on = parseDate(day.value)
+  const { generation } = s
   for (const { meter } of ready.value) {
+    // The ids of the rest belong to the storage before.
+    if (s.generation !== generation) break
     const values = toValues(kindOf(meter.start), textsOf(meter))
     try {
       await run('reading.create', { meter: meter.id, date: on, values })
       delete typed[meter.id]
       saved++
-    } catch (e) { failed.value ??= toAppError(e) } // what was typed stays
+    } catch (e) { // what was typed stays
+      const error = toAppError(e)
+      if (error.code === 'switched') await props.store.reopen()
+      failed.value ??= error
+    }
   }
   await props.store.load()
   s.saving = false
@@ -95,7 +107,8 @@ const icons = { ok: mdiCheck, warning: mdiAlertOutline, error: mdiAlertCircleOut
       </v-btn>
     </header>
     <v-alert v-if="failed" type="error">{{ errorText(failed) }}</v-alert>
-    <p v-if="!rows.length" class="text-body text-muted">{{ t('read.none') }}</p>
+    <v-alert v-for="e in unreadable" :key="e.args.circuit" type="error">{{ errorText(e) }}</v-alert>
+    <p v-if="!rows.length && !unreadable.length" class="text-body text-muted">{{ t('read.none') }}</p>
     <v-card v-for="{ circuit, meter } in rows" :key="meter.id" class="pa-4" role="group" :aria-label="circuit.name">
       <div class="title">
         <h2 class="text-title">{{ circuit.name }}</h2>

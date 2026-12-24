@@ -24,7 +24,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ✅ Done |
 | 13 | **Small findings from the reviews and browser check of M3** | Frontend | ✅ Done 2026-12-21 |
 | 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ◐ In progress — keychain on KWallet, macOS and Windows |
-| 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ☐ Open |
+| 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ✅ Done 2026-12-24 |
 | 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ☐ Open |
 | 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ☐ Open |
 | 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ☐ Open |
@@ -32,7 +32,8 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
 | 21 | **Small findings from the reviews of `crates/update`** | Backend | ☐ Open |
 | 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ☐ Open |
-| 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ☐ Open |
+| 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ✅ Done 2026-12-24 |
+| 24 | **More than 1000 circuits keep the window from loading** (`circuit.list`) | Frontend, Backend | ☐ Open |
 
 ---
 
@@ -159,13 +160,9 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 **Blocked on:** a manual trial by the owner: KWallet can be tried now; macOS and Windows are postponed (no access, 2026-12-22)
 
 <a id="15"></a>
-## 15. One circuit that cannot be read keeps the whole window from loading — ☐ Open
+## 15. One circuit that cannot be read keeps the whole window from loading — ✅ Done 2026-12-24
 
-**What happens.** In `circuit()` of `frontend/src/store.ts`, `circuit.show` stands outside the `try`, so one meter row that cannot be read fails the load of all circuits. The same happens when a change from outside left more than 1000 circuits, or more than 1000 meters in one circuit: `circuit.list` or `circuit.show` then fails with `count`, and `circuit.delete` too, so the window offers no way out.
-
-**How it was found.** Work on entries 13 and 14, by reading; not verified at runtime.
-
-**Blocked on:** nothing
+The error stays with the circuit: the others load, and the circuit can be deleted without its meters being read (`circuit()` in `frontend/src/store.ts`, `circuit.delete`). What was it: `circuit.show` stood outside the `try`, and `circuit.delete` read the meters even when confirmed. More than 1000 circuits is entry 24.
 
 <a id="16"></a>
 ## 16. `powercon` panics when there is no display — ☐ Open
@@ -243,10 +240,15 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 **Blocked on:** nothing
 
 <a id="23"></a>
-## 23. A running powerCon keeps its storage when another one changes it — ☐ Open
+## 23. A running powerCon keeps its storage when another one changes it — ✅ Done 2026-12-24
 
-**What happens.** `Session` opens the database once and keeps it. When `powercon-cli run storage.change` switches the storage while the window runs, the window goes on writing to the old one until it is restarted. After a copy to a server (D30) such entries are missing there.
+Commands on the data are refused until `storage.reopen`, and the window follows by itself (D31). What was it: `Session` opened the database once and went on writing to the old one.
 
-**How it was found.** Security review of the copy to a server, by reading.
+<a id="24"></a>
+## 24. More than 1000 circuits keep the window from loading — ☐ Open
+
+**What happens.** When a change from outside left more than 1000 circuits, `circuit.list` fails with `count`. The window then shows none, so none can be deleted there; on the command line `circuit.delete` works for whoever knows an id. powerCon itself creates no more than 1000.
+
+**How it was found.** Split off from entry 15; by reading, not verified at runtime.
 
 **Blocked on:** nothing

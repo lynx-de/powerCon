@@ -120,14 +120,19 @@ The image holds only the program; WebKitGTK 4.1 and GTK 3 come from the system, 
 
 ## D30 — The local data moves to an empty server, once and in one direction (owner, 2026-12-24)
 
-Who starts locally and moves to a server later should not type everything in again. `storage.change` asks when the local file in use holds circuits and the database on the server holds none; `local` answers `copy` or `leave`. The copy is one transaction on the server and goes only into an empty database, so nothing is merged or overwritten. The local file is locked until the settings name the server, and stays as it was. When the connection ends just as the copy is saved, or the settings cannot be saved, the copy may be on the server while the app still uses the file; the next change to that server finds data there and uses it without copying. Entries made locally in between are then missing on the server, and so are those of a second powerCon that was already running on the local file: it notices the change only when it starts again.
+Who starts locally and moves to a server later should not type everything in again. `storage.change` asks when the local file in use holds circuits and the database on the server holds none; `local` answers `copy` or `leave`. The copy is one transaction on the server and goes only into an empty database, so nothing is merged or overwritten. The local file is locked until the settings name the server, and stays as it was. When the connection ends just as the copy is saved, or the settings cannot be saved, the copy may be on the server while the app still uses the file; the next change to that server finds data there and uses it without copying. Entries made locally in between are then missing on the server. A second powerCon that is running on the local file writes nothing more to it once the settings name the server (D31).
 
 A sync in both directions was designed first and dropped by the owner as too much: it needs the last common state, rules for conflicts and a dialog for them.
+
+## D31 — A storage changed by another powerCon is noticed at the next command (2026-12-24)
+
+Every command on the data compares the server of its open database with `config.json`, once its transaction has begun: a copy to a server (D30) holds the lock of the local file until the settings are saved, so a command that waited for it sees the new settings. When they differ, every command is refused, not only the first, because others with ids of the old database may be on their way; `storage.reopen` ends that. The window calls it by itself, drops what was typed for the old storage, reads the new one and says so. It does not watch the file: until its next command an idle window shows the old data. A `config.json` that cannot be read does not count as a change. For a change without a copy no lock is held: a command that has just looked still saves to the old storage, as if it had come before the change.
 
 ## Revision history
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | D31: a storage changed by another powerCon; D30 adjusted |
 | 2026-12-24 | minor | D30: local data moves to an empty server; D22 adjusted |
 | 2026-12-22 | minor | D29: AppImage with the system's WebKitGTK |
 | 2026-12-22 | minor | D28: one window per data folder |

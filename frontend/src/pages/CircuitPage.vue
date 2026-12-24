@@ -49,9 +49,9 @@ function askDelete (title: string, text: string, id: string, params: object) {
 function deleteCircuit () {
   const { id, name, meters } = props.circuit
   const readings = meters.reduce((n, m) => n + m.readings.length, 0)
-  const text = [t('circuit.deleteText', { meters: t('circuit.meters', meters.length), readings: t('circuit.readings', readings) })]
+  const text = [props.circuit.unreadable ? t('circuit.deleteUnreadable') : t('circuit.deleteText', { meters: t('circuit.meters', meters.length), readings: t('circuit.readings', readings) })]
   // With data that cannot be read the prices are unknown: say that they go too.
-  if (props.circuit.error) text.push(t('circuit.deleteAllPrices'))
+  if (props.circuit.error && !props.circuit.unreadable) text.push(t('circuit.deleteAllPrices'))
   else if (props.circuit.prices.length) text.push(t('circuit.deletePrices', props.circuit.prices.length))
   askDelete(t('circuit.deleteTitle', { name }), text.join(' '), 'circuit.delete', { circuit: id, confirm: true })
 }
@@ -81,7 +81,7 @@ function deleteReading (e: Entry) {
       </v-btn>
       <v-spacer />
       <v-btn v-if="active" :prepend-icon="mdiSwapHorizontal" @click="show(MeterDialog, { meter: active, replace: true })">{{ t('meter.replace') }}</v-btn>
-      <v-btn v-else :prepend-icon="mdiPlus" @click="show(MeterDialog)">{{ t('meter.create') }}</v-btn>
+      <v-btn v-else-if="!circuit.unreadable" :prepend-icon="mdiPlus" @click="show(MeterDialog)">{{ t('meter.create') }}</v-btn>
       <v-btn v-if="canRead" color="accent" :prepend-icon="mdiPencil" @click="store.open('read')">{{ t('read.open') }}</v-btn>
     </header>
 
@@ -90,7 +90,7 @@ function deleteReading (e: Entry) {
 
     <YearFigures v-if="newestYear" :year="newestYear" />
 
-    <v-card class="pa-4">
+    <v-card v-if="!circuit.unreadable" class="pa-4">
       <h2 class="text-title">{{ t('meter.title') }}</h2>
       <p v-if="!circuit.meters.length" class="text-body text-muted">{{ t('meter.none') }}</p>
       <ol v-else class="timeline">

@@ -36,7 +36,8 @@
     "readings": "{n} reading | {n} readings",
     "deleteText": "This also deletes {meters} and {readings}. It cannot be undone.",
     "deletePrices": "{n} price period is deleted too. | {n} price periods are deleted too.",
-    "deleteAllPrices": "The price periods are deleted too."
+    "deleteAllPrices": "The price periods are deleted too.",
+    "deleteUnreadable": "This deletes all meters, readings and price periods. How many there are cannot be read. It cannot be undone."
   },
   "kind": {
     "normal": "Normal",
@@ -289,6 +290,7 @@
     "openSettings": "Change storage",
     "switching": "The storage is being changed. Readings cannot be saved until then; anything else you enter still goes to the present one.",
     "failed": "The storage was not changed.",
+    "moved": "The storage was changed outside of this window. This window now uses the new one. Anything not yet saved was dropped.",
     "tls": "Connection",
     "unchecked": "Encrypted, certificate not checked",
     "off": "Not encrypted",

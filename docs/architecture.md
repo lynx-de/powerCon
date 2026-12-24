@@ -1,6 +1,6 @@
 # powerCon: architecture
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (copy to a server)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (storage changed elsewhere)
 
 State of the code. What is planned is in `concept.md` and `../ROADMAP.md`.
 
@@ -38,6 +38,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - `model::check` allows 1000 meters and 100,000 readings per circuit, `circuit.create` 1000 circuits. `circuit.show` shows data that fails the check too, so it can be corrected.
 - The command line refuses a password in an argument; `run <id> -` reads the params from standard input, up to 1 MiB.
 - `Store` holds one connection. One enum over the three kinds of connection runs the same SQL, with `?` turned into `$1` for PostgreSQL. On a server every step has ten seconds, else the server counts as unreachable; a lost connection is opened again at the start of the next transaction, and after a failed attempt the next one waits ten seconds, so a window that sends many commands at once does not wait ten seconds for each. A transaction that is dropped is rolled back at once, so it never holds the lock. A `COMMIT` without an answer is its own error, because the change may be saved; the window then reads the data again.
+- When another powerCon has changed the storage, commands on the data are refused until `storage.reopen` (`Session::transaction`, D31); the window calls it by itself.
 - `storage.change` can copy the local file to an empty database on a server (`Tx::copy_to`, D30): one transaction, new ids, one round trip per row.
 - A query gives at most 200,000 rows; more is an error. The size of a single row has no limit, `sqlx` reads it whole.
 - `sqlx` still takes `PGHOSTADDR`, `PGSSLROOTCERT`, `PGSSLCERT`, `PGSSLKEY` and `PGOPTIONS` from the environment, but never a password.
@@ -59,7 +60,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - `CHANGELOG.md` is compiled into the engine (`crates/engine/src/changelog.rs`); `app.releaseNotes` gives it to the version entry and the About window (`AboutDialog.vue`) without touching the data. A release without a section there fails the tests.
 - The update has one state in the engine (`crates/engine/src/update.rs`): `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. The window asks for the status while it installs; `VersionEntry.vue` and the dialog show it. At start the window removes what an earlier update left.
 - `frontend/src/api.ts` is the only way to the commands. `mock.ts` answers in a browser without Tauri.
-- `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth.
+- `frontend/src/store.ts` holds the state. After every change it reads all circuits again; the core holds the truth. A circuit whose data cannot be read keeps its error to itself and can be deleted.
 - `frontend/src/pages` has one component per page (circuit, "Ablesen", settings), `components` the dialogs and fields.
 - `frontend/src/format.ts` turns watt-hours, dates and errors into text and typed text back into whole watt-hours.
 - `frontend/src/i18n.ts` takes the language of the settings, else the first system language that has a catalog in `src/locales`, else English, and sets `<html lang>`.
@@ -70,6 +71,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | Storage changed by another powerCon, circuits that cannot be read |
 | 2026-12-24 | minor | Copy of the local data to a server |
 | 2026-12-23 | minor | Update in the window |
 | 2026-12-22 | minor | Release notes and About window |

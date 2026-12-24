@@ -1,10 +1,10 @@
 # powerCon: roadmap
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (local data moves to a server)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (M6 postponed)
 
 What is built in which order. What the app does and why is in `docs/concept.md`, decisions are in `docs/decisions.md`. A milestone is done when its "Done when" holds, `cargo xtask ci` is green and code and security review are through.
 
-**Next:** M6
+**Next:** open entries of `docs/TODO.md`; no milestone is planned. M6 is postponed.
 
 ## M0: Repo skeleton
 
@@ -74,7 +74,13 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 
 **Needs the owner:** the key pair for the updates (made by the owner, private key as a secret in GitHub and as a backup).
 
-## M6: Windows and macOS
+## Later, not planned
+
+Copying data from a server back to the computer, sync, import and export, feed-in (2.8.0), reading meters automatically, forecasts.
+
+## M6: Windows and macOS (postponed)
+
+**Postponed (2026-12-24, by the owner):** not needed at the moment. It comes after everything else.
 
 - [ ] Packages for Windows and macOS, built and signed for the update by the release pipeline
 - [ ] Update in the app on both
@@ -86,10 +92,6 @@ What is built in which order. What the app does and why is in `docs/concept.md`,
 **Needs the owner:** a decision on signing for the systems (Windows Authenticode, Apple Developer ID). The owner has no Mac or Windows computer, so nobody tries the packages by hand before the release.
 
 **Postponed (2026-12-22, no access to Windows or macOS):** the manual checks of `docs/TODO.md` #5 (`--version` on Windows), #11 (look of the system) and #14 (keychain).
-
-## Later, not planned
-
-Copying data from a server back to the computer, sync, import and export, feed-in (2.8.0), reading meters automatically, forecasts.
 
 ## Progress log
 
@@ -113,6 +115,7 @@ Copying data from a server back to the computer, sync, import and export, feed-i
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | M6 (Windows and macOS) postponed, moved behind everything else |
 | 2026-12-24 | minor | Copying local data to a server done, outside the milestones |
 | 2026-12-23 | minor | M5 done |
 | 2026-12-23 | minor | M5: update tried from release to release |

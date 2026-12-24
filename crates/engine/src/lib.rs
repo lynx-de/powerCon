@@ -247,12 +247,29 @@ impl Session {
 
     /// Begins a transaction on the locked `store` and opens it when needed.
     pub(crate) fn begin<'a>(&self, store: &'a mut Option<Store>) -> Result<Tx<'a>, Error> {
-        Ok(self.opened(store)?.begin()?)
+        self.transaction(store, Store::begin)
     }
 
     /// As `begin`, for a command that only reads: it does not wait for another powerCon that is saving.
     pub(crate) fn read<'a>(&self, store: &'a mut Option<Store>) -> Result<Tx<'a>, Error> {
-        Ok(self.opened(store)?.read()?)
+        self.transaction(store, Store::read)
+    }
+
+    /// Refuses when another powerCon has changed the storage, until `storage.reopen`: ids of the old database may still
+    /// be on their way. Looks only once the transaction has begun: until then a copy to a server may hold it up (D30).
+    fn transaction<'a>(
+        &self,
+        store: &'a mut Option<Store>,
+        begin: fn(&'a mut Store) -> Result<Tx<'a>, powercon_store::Error>,
+    ) -> Result<Tx<'a>, Error> {
+        let store = self.opened(store)?;
+        let server = store.server().cloned();
+        let tx = begin(store);
+        // Settings that cannot be read do not say that it has changed.
+        if Settings::load(&self.config_dir).is_ok_and(|settings| settings.server != server) {
+            return Err(Error::Switched);
+        }
+        Ok(tx?)
     }
 
     fn opened<'a>(&self, store: &'a mut Option<Store>) -> Result<&'a mut Store, Error> {
@@ -647,6 +664,82 @@ mod tests {
             assert!(matches!(delete.join().unwrap(), Err(Error::Switched)));
         });
         assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]));
+    }
+
+    /// As another powerCon would: only the settings change. Nobody listens at the server they then name.
+    fn change_elsewhere(s: &Session, to_server: bool) {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let server = json!({ "kind": "postgres", "host": "127.0.0.1", "port": port, "database": "d", "user": "u" });
+        let server = to_server.then(|| serde_json::from_value(server).unwrap());
+        Settings::update(&s.config_dir, |c| c.server = server).unwrap();
+    }
+
+    #[test]
+    fn a_storage_changed_elsewhere_is_used_only_after_reopening() {
+        let (dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        assert_eq!(s.run("storage.reopen", &Value::Null).unwrap(), Value::Null, "nothing has changed");
+        change_elsewhere(&s, true);
+        // Every command, not only the first: ids of the old database may still be on their way.
+        for _ in 0..2 {
+            assert!(matches!(s.run("circuit.create", &json!({ "name": "b" })), Err(Error::Switched)));
+            assert!(matches!(s.run("circuit.list", &Value::Null), Err(Error::Switched)));
+        }
+        assert_eq!(s.run("storage.reopen", &Value::Null).unwrap()["server"]["host"], "127.0.0.1");
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap_err().to_json()["code"], "unreachable");
+        change_elsewhere(&s, false);
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([{ "id": 1, "name": "a" }]), "no b");
+
+        // Settings that cannot be read do not say that the storage has changed.
+        std::fs::write(dir.path().join("config/config.json"), "{ broken").unwrap();
+        s.run("circuit.create", &json!({ "name": "c" })).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_written_to_a_file_another_powercon_has_just_left() {
+        let (_dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        // The other one copies the file and holds its lock until the settings are saved.
+        let mut other = s.open_file().unwrap();
+        let copying = other.begin().unwrap();
+        std::thread::scope(|scope| {
+            let create = scope.spawn(|| s.run("circuit.create", &json!({ "name": "b" })));
+            // It now waits for the lock.
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            change_elsewhere(&s, true);
+            drop(copying);
+            assert!(matches!(create.join().unwrap(), Err(Error::Switched)));
+        });
+        assert_eq!(other.read().unwrap().circuits().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_circuit_that_cannot_be_read_can_be_deleted() {
+        let (_dir, s) = session();
+        s.run("circuit.create", &json!({ "name": "a" })).unwrap();
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        let meter = powercon_model::Meter {
+            id: 0,
+            number: "A".into(),
+            ht: powercon_model::HtRegister::First,
+            installed: time::macros::date!(2025 - 01 - 01),
+            start: powercon_model::Values::Normal { total: 0 },
+            removed: None,
+            readings: Vec::new(),
+        };
+        for _ in 0..=powercon_model::MAX_METERS {
+            tx.insert_meter(1, &meter).unwrap();
+        }
+        tx.commit().unwrap();
+        drop(store);
+        for id in ["circuit.show", "circuit.delete"] {
+            assert_eq!(s.run(id, &json!({ "circuit": 1 })).unwrap_err().to_json()["code"], "count", "{id}");
+        }
+        s.run("circuit.delete", &json!({ "circuit": 1, "confirm": true })).unwrap();
+        assert_eq!(s.run("circuit.list", &Value::Null).unwrap(), json!([]));
+        let again = s.run("circuit.delete", &json!({ "circuit": 1, "confirm": true })).unwrap_err();
+        assert_eq!(again.to_json()["code"], "not_found");
     }
 
     #[test]
