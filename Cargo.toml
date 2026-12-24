@@ -4,7 +4,7 @@ members = ["crates/*", "apps/*", "src-tauri", "xtask"]
 
 [workspace.package]
 # Cargo spelling of the tag YY.WW.NN.
-version = "26.52.3"
+version = "26.52.4"
 edition = "2024"
 rust-version = "1.95"
 publish = false

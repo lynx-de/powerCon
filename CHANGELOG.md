@@ -2,10 +2,13 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
-## Unreleased
+## 26.52.04 — 2026-12-24
 
 ### New
 - Changing the storage from this computer to an empty database on a server offers to copy the local data there. The local data stays as it was.
+
+### Changed
+- Disabled buttons are grey.
 
 ### Fixed
 - Started without a display, the app ends with a message instead of crashing.
