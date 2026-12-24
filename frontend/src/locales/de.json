@@ -178,6 +178,7 @@
     "update_development": "Ein Entwicklungs-Build aktualisiert sich nicht selbst.",
     "update_system": "Diese Installation aktualisiert die Paketverwaltung.",
     "update_appimage": "Nur das AppImage aktualisiert sich selbst.",
+    "update_window": "Nur das Fenster von powerCon aktualisiert sich selbst.",
     "update_readonly": "powerCon darf nicht in seinen Ordner schreiben und kann sich deshalb nicht aktualisieren.",
     "name": "Der Name eines Stromkreises braucht 1 bis 100 Zeichen ohne Steuerzeichen.",
     "number": "Eine Zählernummer braucht 1 bis 100 Zeichen ohne Steuerzeichen.",

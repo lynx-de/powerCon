@@ -100,18 +100,9 @@ onBeforeUnmount(() => window.removeEventListener('focus', store.readLook))
 <style scoped>
 .brand { padding: var(--space-16) var(--space-16) var(--space-8); }
 .empty { display: grid; place-content: center; justify-items: center; gap: var(--space-10); min-height: 100%; padding: var(--space-16); text-align: center; }
-.v-list :deep(.v-list-item-title) { font-size: 14px; letter-spacing: 0; }
-.v-list :deep(.v-list-item-subtitle) { font-size: 12px; letter-spacing: 0; }
 </style>
 
 <style>
 .page { display: grid; gap: var(--space-16); max-width: 1100px; padding: var(--space-16); }
-/* Ghost buttons have no frame; the design system's default for buttons gives them one. */
-.v-btn--variant-text { border-color: transparent; }
-/* The field shows the focus itself; a ring around the text inside would be a second frame. */
-.v-field input:focus-visible { outline: none; }
-/* The drawer cuts off a ring outside of its items. */
-.v-navigation-drawer .v-list-item:focus-visible { outline-offset: -2px; }
-.v-navigation-drawer .v-list-item:focus-visible::after { opacity: 0; }
 .page :is(h1, h2, p), .empty :is(h1, p), .v-dialog :is(h2, p) { margin-block: 0; }
 </style>

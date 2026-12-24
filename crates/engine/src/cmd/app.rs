@@ -21,7 +21,7 @@ pub const CHECK_UPDATE: CommandSpec =
 
 pub const INSTALL_UPDATE: CommandSpec = CommandSpec {
     id: "app.installUpdate",
-    label: "Install the newer version (only the window's AppImage)",
+    label: "Install the newer version (only in the window)",
     params: "",
     run: |s, _| s.update.install(),
 };

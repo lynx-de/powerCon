@@ -89,7 +89,7 @@ fn watch(app: tauri::AppHandle, dir: PathBuf) {
 }
 
 /// Opens the window; returns when it is closed, or at once when a window on the same data is open already.
-pub fn run_app(session: Session) -> Result<(), String> {
+pub fn run_app(mut session: Session) -> Result<(), String> {
     let context = tauri::generate_context!();
     // `build.rs` creates an empty `frontend/dist`, so a build can embed nothing and would show a blank window.
     if context.assets().get(&"index.html".into()).is_none() {
@@ -110,6 +110,11 @@ pub fn run_app(session: Session) -> Result<(), String> {
             None
         }
     };
+    // Without a display Tauri panics while it starts GTK, so GTK is started here first. After the token is read and
+    // the hand-over to an open window, which both need no display.
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    gtk::init().map_err(|e| format!("cannot open a window without a display: {e}"))?;
+    session.allow_update();
     // Only the window that holds the lock: another one may be installing.
     if _lock.is_some() {
         session.cleanup_update();

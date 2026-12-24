@@ -30,6 +30,8 @@ pub use swap::{Environment, cleanup, install, target};
 const MAX_DOWNLOAD: u64 = 400 << 20;
 const MAX_ANSWER: u64 = 1 << 20;
 const MAX_SIGNATURE: u64 = 4 << 10;
+/// A server that sends nothing for this long ends the download; a slow line only has to keep going.
+const STALLED: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -51,6 +53,8 @@ pub enum Error {
     SystemInstall,
     #[error("this program does not update itself: it does not run from an AppImage")]
     NotAnAppImage,
+    #[error("this program does not update itself: only the window does")]
+    NotTheWindow,
     #[error("no permission to write in {}", .0.display())]
     ReadOnly(PathBuf),
 }
@@ -210,7 +214,7 @@ impl Updater {
     pub fn download(&self, release: &Release, progress: &mut dyn FnMut(u64, u64)) -> Result<Vec<u8>> {
         let name = file_name(&self.app)?;
         let url = self.download_url(&release.version, &name);
-        let data = self.fetch(&url, MAX_DOWNLOAD, Duration::from_secs(600), &mut |n| progress(n, release.size))?;
+        let data = self.fetch(&url, MAX_DOWNLOAD, Duration::from_secs(3 * 3600), &mut |n| progress(n, release.size))?;
         let sum: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
         if sum != release.sha256 {
             return Err(Error::Checksum(name));
@@ -268,6 +272,7 @@ impl Updater {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .tls_config(tls)
             .timeout_connect(Some(Duration::from_secs(15)))
+            .timeout_per_read(Some(STALLED))
             .timeout_global(Some(timeout))
             .max_redirects(0)
             .max_redirects_will_error(false)

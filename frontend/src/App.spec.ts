@@ -160,6 +160,41 @@ describe('the window', () => {
     expect(page.text()).toContain('Noch kein Stromkreis angelegt')
   })
 
+  it.each([
+    ['offers to replace settings that broke while the window was open', true],
+    ['says why settings cannot be saved, without offering to replace them', false]
+  ])('%s', async (_, broken) => {
+    let failed = false
+    mockIPC((cmd, args) => {
+      const { id } = (args ?? {}) as { id?: string }
+      if (cmd === 'appearance') return null
+      if (id === 'settings.change') failed = true
+      if (id === 'settings.change' || (id === 'settings.show' && failed && broken)) throw { code: 'config', args: {}, message: 'config.json: no' }
+      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: null } : []
+    })
+    await start()
+    await click('Einstellungen')
+    await click('English')
+    expect(page.find('[role="alert"]').text()).toContain('config.json: no')
+    expect(page.text().includes('Replace settings') || page.text().includes('Einstellungen ersetzen')).toBe(broken)
+  })
+
+  it('offers to replace settings that broke before a storage change', async () => {
+    let broken = false
+    mockIPC((cmd, args) => {
+      const { id } = (args ?? {}) as { id?: string }
+      if (cmd === 'appearance') return null
+      if (id === 'storage.change') broken = true
+      if (broken && (id === 'storage.change' || id === 'settings.show')) throw { code: 'config', args: {}, message: 'config.json: no' }
+      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: { kind: 'postgres', host: 'db', port: 5432, database: 'power', user: 'me', tls: true } } : []
+    })
+    await start()
+    await click('Einstellungen')
+    await click('Auf diesem Computer')
+    await click('Diesen Speicherort verwenden')
+    expect(page.text()).toContain('Einstellungen ersetzen')
+  })
+
   it('shows why the data cannot be read', async () => {
     mockIPC(() => { throw { code: 'storage', args: {}, message: 'disk full' } })
     await start()
@@ -426,6 +461,25 @@ describe('the window', () => {
     expect(page.find('[role="menu"]').exists()).toBe(true)
     expect(page.findAll('[role="menuitem"]').length).toBeGreaterThan(1)
     expect(page.find('[role="menu"] [role="listitem"]').exists()).toBe(false)
+  })
+
+  it.each([
+    ['Mehr zum Stromkreis', 'Umbenennen'],
+    ['Strompreise', 'Mehr zum Preis']
+  ])('gives the focus back to the menu button after a dialog from a row menu (%s)', async (first, second) => {
+    installMock()
+    await start()
+    if (first === 'Strompreise') await click(first)
+    const label = first === 'Strompreise' ? second : first
+    const button = page.find(`button[aria-label*="${label}"]`)
+    await button.trigger('click')
+    await settle()
+    const item = page.findAll('[role="menuitem"]')[0]!
+    ;(item.element as HTMLElement).focus()
+    await item.trigger('click')
+    await settle()
+    await click('Abbrechen')
+    expect(document.activeElement).toBe(button.element)
   })
 
   it('checks and changes the storage, and leads there when the server cannot be reached', async () => {

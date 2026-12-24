@@ -41,6 +41,8 @@ pub(crate) struct Update {
     pub(crate) updater: Updater,
     /// None: the one of this process.
     pub(crate) environment: Option<Environment>,
+    /// The releases hold only the window; any other program would be replaced by it.
+    pub(crate) window: bool,
     state: Mutex<State>,
 }
 
@@ -72,6 +74,7 @@ impl Default for Update {
                 public_key: include_str!("../../../packaging/minisign.pub").into(),
             },
             environment: None,
+            window: false,
             state: Mutex::default(),
         }
     }
@@ -85,7 +88,8 @@ impl Update {
     fn target(&self) -> Result<std::path::PathBuf, powercon_update::Error> {
         match &self.environment {
             Some(environment) => target(environment),
-            None => target(&Environment::current()?),
+            None if self.window => target(&Environment::current()?),
+            None => Err(powercon_update::Error::NotTheWindow),
         }
     }
 
@@ -263,6 +267,14 @@ mod tests {
         assert_eq!((&status["state"], &status["error"]["code"]), (&json!("failed"), &json!("update_signature")));
         assert_eq!(std::fs::read_to_string(&image).unwrap(), "old");
         assert_eq!(update.check().unwrap()["state"], "found");
+    }
+
+    /// Refused before anything is asked: the server of `Update::default` does not answer.
+    #[test]
+    fn only_the_window_installs() {
+        assert_eq!(Update::default().install().unwrap_err().to_json()["code"], "update_window");
+        let window = Update { window: true, ..Update::default() };
+        assert_ne!(window.install().unwrap_err().to_json()["code"], "update_window");
     }
 
     #[test]

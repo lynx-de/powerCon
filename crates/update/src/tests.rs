@@ -181,11 +181,49 @@ fn the_swap_replaces_the_file_or_leaves_it() {
     assert_eq!(std::fs::read(&app).unwrap(), b"new");
     assert!(!dir.path().join(format!("app.new{}", std::process::id())).exists());
 
-    std::fs::write(dir.path().join("app.new7"), "left").unwrap();
+    let left = std::fs::File::create(dir.path().join("app.new7")).unwrap();
+    left.set_modified(std::time::SystemTime::now() - Duration::from_secs(2 * 3600)).unwrap();
     std::fs::write(dir.path().join("app.news"), "not ours").unwrap();
     cleanup(&app);
     assert!(!dir.path().join("app.new7").exists());
     assert!(dir.path().join("app.news").exists());
+}
+
+#[test]
+fn cleanup_leaves_the_files_of_a_running_install() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["app.old", "app.new7"] {
+        std::fs::write(dir.path().join(name), "needed").unwrap();
+    }
+    cleanup(&dir.path().join("app"));
+    assert!(dir.path().join("app.old").exists() && dir.path().join("app.new7").exists());
+}
+
+/// Answers one request with six bytes, one after each pause, then holds the connection without a word.
+fn fetch_slowly(pause: Duration, length: usize) -> Result<Vec<u8>> {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let mut stream = listener.accept().unwrap().0;
+        let _ = write!(stream, "HTTP/1.1 200 x\r\nContent-Length: {length}\r\n\r\n");
+        for _ in 0..6 {
+            std::thread::sleep(pause);
+            let _ = stream.write_all(b"x");
+        }
+        std::thread::sleep(Duration::from_secs(20));
+    });
+    let mut updater = serve(|_| HashMap::new());
+    updater.source.web = base.clone();
+    updater.fetch(&format!("{base}/file"), 100, Duration::from_secs(15), &mut |_| {})
+}
+
+#[test]
+fn a_slow_download_goes_on_and_a_stalled_one_ends() {
+    // Longer than `STALLED` in all, but never silent for that long.
+    assert_eq!(fetch_slowly(STALLED / 4, 6).unwrap(), b"xxxxxx");
+    let start = std::time::Instant::now();
+    assert!(matches!(fetch_slowly(Duration::ZERO, 7), Err(Error::Http(_))));
+    assert!(start.elapsed() < Duration::from_secs(10));
 }
 
 #[test]

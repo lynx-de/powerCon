@@ -61,5 +61,7 @@ describe('errors', () => {
     const args = { register: '1.8.0', date: '2026-04-01', value: 3_000_500, previous_date: '2026-03-01', previous: 3_110_000 }
     expect(errorText({ code: 'below', args, message: 'raw English' })).toBe('1.8.0: 3.000,5 kWh am 01.04.2026 ist kleiner als 3.110 kWh am 01.03.2026. Zähler gewechselt? Dann den Wechsel eintragen.')
     expect(errorText({ code: 'new_code', args: {}, message: 'boom' })).toBe('Unerwarteter Fehler: boom')
+    expect(errorText({ code: 'price_count', args: { max: 1000 }, message: '' })).toBe('Ein Stromkreis hat höchstens 1000 Preiszeiträume.')
+    expect(errorText({ code: 'value_range', args: { max: 3000 }, message: '' })).toContain('3 kWh')
   })
 })

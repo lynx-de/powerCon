@@ -48,7 +48,7 @@ A circuit recorded from November on has a first reading year of two winter month
 
 ## D12 — Settings are a config file of the core (2026-12-21)
 
-`config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten; `settings.reset` renames it aside and starts with the defaults. A change reads and replaces the file under a lock on `config.lock`, so of two powerCons neither loses the other's change. Accent and light/dark count only where the system names none.
+`config.json` holds language, accent and light/dark, so the command line can change them too, and M4 adds the storage there. A file that cannot be read is an error and is never overwritten; `settings.reset` keeps it under another name and writes the defaults with its file mode. A change reads and replaces the file under a lock on `config.lock`, so of two powerCons neither loses the other's change. Accent and light/dark count only where the system names none.
 
 ## D13 — A single price covers HT and NT, HT/NT prices cover no normal consumption (2026-12-21)
 

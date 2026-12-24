@@ -156,7 +156,12 @@ export const createStore = () => {
     await load()
   }
   async function changeSettings (params: Partial<Settings>) {
-    try { useSettings(await run<Settings>('settings.change', params)) } catch (e) { s.settingsError = toAppError(e) }
+    try { useSettings(await run<Settings>('settings.change', params)) } catch (e) {
+      const error = toAppError(e)
+      // The file may have broken since the start, or only the write failed: reading it again tells.
+      if (error.code === 'config') await loadSettings()
+      if (!s.broken) s.settingsError = error
+    }
   }
   /** Whether the storage was changed; why not is in `storageFailure`, also when the settings were left meanwhile. */
   async function changeStorage (params: { server: Server | null, password?: string, local?: 'copy' | 'leave' }) {
@@ -166,7 +171,10 @@ export const createStore = () => {
     try {
       useSettings(await run<Settings>('storage.change', params))
     } catch (e) {
-      s.storageFailure = { server: params.server, error: toAppError(e) }
+      const error = toAppError(e)
+      s.storageFailure = { server: params.server, error }
+      // As in changeSettings: the file may have broken since the start.
+      if (error.code === 'config') await loadSettings()
       return false
     } finally { s.switching = null }
     s.isMoved = false

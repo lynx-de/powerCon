@@ -178,6 +178,7 @@
     "update_development": "A development build does not update itself.",
     "update_system": "The package manager updates this installation.",
     "update_appimage": "Only the AppImage updates itself.",
+    "update_window": "Only the powerCon window updates itself.",
     "update_readonly": "powerCon may not write into its folder, so it cannot update itself.",
     "name": "A circuit name needs 1 to 100 characters and no control characters.",
     "number": "A meter number needs 1 to 100 characters and no control characters.",

@@ -1,0 +1,2 @@
+# sqlx checksums the bytes of a migration: a CRLF checkout would not recognise an existing database.
+crates/store/migrations/** text eol=lf

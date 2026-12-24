@@ -1,6 +1,6 @@
 # Update in the app: concept
 
-> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-23 · **Change:** minor (commands and window built)
+> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-24 · **Change:** minor (stalled download, cleanup, command line)
 
 Written for powerCon first and meant for all our Rust apps with a public repository. Built: the version entry, the dialog, `crates/update` and the commands. Tried on Linux from 26.52.02 to 26.52.03. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
@@ -75,13 +75,13 @@ The search at the start stays silent when GitHub cannot be reached: the entry go
 
 - The file for the platform: `<app>-linux-x86_64.AppImage`, `<app>-windows-x86_64.exe`, `<app>-macos-aarch64`.
 - Its address must be `https://github.com/<owner>/<repo>/releases/download/…`. The only redirect allowed is to `https://*.githubusercontent.com`. For the tests the source address is a parameter of the crate, and plain HTTP is accepted only to this computer; the app always passes its fixed repository, never a value from the window or the settings.
-- At most 400 MiB.
+- At most 400 MiB. It ends after 30 seconds without data; as long as data comes it may take three hours. There is no button to cancel it.
 - **Checksum first:** the SHA-256 of the download must match the `digest` GitHub lists for the file. If not, the download is damaged: it is thrown away, and the dialog says so and offers "Try again". A file without a `digest` is not installed.
 - **Then the signature:** next to the file lies `<file>.minisig`. The signature must fit the public key in the app, and the signed comment must name this file and this version, so nobody can offer an old version as a new one. Without a valid signature nothing is installed. The signed comment is `file:<file name> version:<tag>`, for example `file:powercon-linux-x86_64.AppImage version:26.52.02`; the signature is the prehashed kind. The app compares the whole comment of the verified signature with the file name and version it expects, not a part of it.
 
 ### Install
 
-- `assets/swap.rs` of the skill: write the new file next to the old one, move the old one aside, move the new one in, put the old one back if that fails. The next start removes what is left over. This also works for a running `.exe`.
+- `assets/swap.rs` of the skill: write the new file next to the old one, move the old one aside, move the new one in, put the old one back if that fails. The next start removes what is left over, but nothing while a new file is less than an hour old: another powerCon may still be installing. This also works for a running `.exe`.
 - With an AppImage the file in `$APPIMAGE` is replaced, not the program inside the mount.
 - No self-update for a build below `target/` (never offered), a program under `/usr` (the package manager does it) or a folder the user cannot write to (message with the release page).
 - macOS: the program inside the `.app` is replaced. That fits the ad hoc signature; with a Developer ID the whole bundle has to be replaced.
@@ -89,7 +89,7 @@ The search at the start stays silent when GitHub cannot be reached: the entry go
 ## Where it goes in powerCon
 
 - **`crates/update`** (new, L1, no other powerCon crate below it): check, download, swap. Repository, app name and version are parameters, so the file is the same in every app. HTTP through `ureq` with rustls and the certificates of the system, as in D18. `cargo xtask layers` has to know the crate.
-- **`crates/engine`**: commands `app.releaseNotes`, `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. `app.installUpdate` checks again itself and takes no address or version from the window. The core keeps the one state (searching, found, bytes loaded of how many, installing, installed, failed), so menu and dialog never disagree, and an installed update is not offered again. `app.updateStatus` returns it; the window asks a few times per second while something runs, so no Tauri events and no wider capabilities are needed. None of them holds the lock of the data or the settings (D23), and only one install runs at a time. The command line can check; it does not install, because the release holds only the window: its build refuses before it asks for anything. `app.checkUpdate` also says why this program cannot install what it found (`blocked`), and the window then offers no install.
+- **`crates/engine`**: commands `app.releaseNotes`, `app.checkUpdate`, `app.installUpdate` and `app.updateStatus`. `app.installUpdate` checks again itself and takes no address or version from the window. The core keeps the one state (searching, found, bytes loaded of how many, installing, installed, failed), so menu and dialog never disagree, and an installed update is not offered again. `app.updateStatus` returns it; the window asks a few times per second while something runs, so no Tauri events and no wider capabilities are needed. None of them holds the lock of the data or the settings (D23), and only one install runs at a time. The command line can check; it does not install, because the release holds only the window, which would take its place: only a session the window opened (`Session::allow_update`) installs, any other refuses before it asks for anything. `app.checkUpdate` also says why this program cannot install what it found (`blocked`), and the window then offers no install.
 - **`frontend`**: `VersionEntry.vue` in the menu of `App.vue` and `AboutDialog.vue`, both on the state in `store.ts`; texts in both catalogs, answers in `mock.ts`. The CSP stays as it is, because the core does the network.
 - **CI**: the release has to carry the files under exactly these names, each with its `.minisig`.
 
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-24 | minor | Download ends when it stalls, cleanup spares a running install, only the window installs |
 | 2026-12-23 | minor | Tried from release to release; in the skills |
 | 2026-12-23 | minor | Commands, menu entry and dialog built |
 | 2026-12-22 | minor | `crates/update` built |

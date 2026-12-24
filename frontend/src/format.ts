@@ -64,7 +64,10 @@ export function parseDate (text: string): string | null {
 export function errorText (e: AppError): string {
   const args: Record<string, string | number> = { ...e.args, message: e.message }
   for (const k of ['date', 'previous_date']) if (k in args) args[k] = date(String(args[k]))
-  for (const k of ['value', 'previous', 'max']) if (k in args) args[k] = kwh(Number(args[k]), 3)
+  for (const k of ['value', 'previous', 'max']) {
+    // `max` is a number of price periods there.
+    if (k in args && e.code !== 'price_count') args[k] = kwh(Number(args[k]), 3)
+  }
   const text = t(i18n.global.te(`errors.${e.code}`) ? `errors.${e.code}` : 'errors.internal', args)
   return args.circuit === undefined ? text : `${args.circuit}: ${text}`
 }

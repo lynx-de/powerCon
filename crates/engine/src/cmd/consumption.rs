@@ -1,4 +1,4 @@
-use powercon_model::{entries, reading_years, total_years};
+use powercon_model::{MAX_CIRCUITS, entries, reading_years, total_years};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -51,8 +51,12 @@ fn all(s: &Session, p: &Value) -> Result<Value, Error> {
     let Params {} = params(p)?;
     let mut store = s.lock()?;
     let mut tx = s.read(&mut store)?;
+    let list = tx.circuits()?;
+    if list.len() > MAX_CIRCUITS {
+        return Err(powercon_model::Error::Count.into());
+    }
     let mut circuits = Vec::new();
-    for (id, name) in tx.circuits()? {
+    for (id, name) in list {
         let years = (|| Ok::<_, Error>(reading_years(&tx.meters(id)?, &tx.prices(id)?)?.years))();
         match years {
             Ok(years) => circuits.push((id, name, years)),

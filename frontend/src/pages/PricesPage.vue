@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The price periods of one circuit at a time (D4).
-import { computed, ref, shallowRef, type Component } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mdiDelete, mdiDotsVertical, mdiPencil, mdiPlus } from '@mdi/js'
 import FormDialog from '../components/FormDialog.vue'
@@ -21,7 +21,11 @@ const rows = computed(() => (circuit.value?.prices ?? []).map((p, i, all) => {
 
 const dialog = shallowRef<{ key: number, view: Component, props: object, text?: string } | null>(null)
 const isOpen = ref(false)
+/** The button of the row menu a dialog was opened from; the focus goes back to it. */
+let opener: HTMLElement | null = null
+watch(isOpen, async open => { if (!open) { await nextTick(); opener?.focus() } })
 function show (view: Component, given: object, text?: string) {
+  opener = document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]')
   dialog.value = { key: (dialog.value?.key ?? 0) + 1, view, props: given, text }
   isOpen.value = true
 }

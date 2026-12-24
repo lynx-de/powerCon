@@ -151,6 +151,7 @@ impl Error {
                     U::DevelopmentBuild => "update_development",
                     U::SystemInstall => "update_system",
                     U::NotAnAppImage => "update_appimage",
+                    U::NotTheWindow => "update_window",
                     U::ReadOnly(_) => "update_readonly",
                 };
                 (code, json!({}))
@@ -210,6 +211,11 @@ impl Session {
             keychain: Keychain::default(),
             update: Update::default(),
         }
+    }
+
+    /// The window calls it at start: only the window can be updated.
+    pub fn allow_update(&mut self) {
+        self.update.window = true;
     }
 
     /// Removes what an earlier update left next to the program; the window calls it at start.
@@ -817,6 +823,7 @@ mod tests {
             powercon_update::Error::DevelopmentBuild.into(),
             powercon_update::Error::SystemInstall.into(),
             powercon_update::Error::NotAnAppImage.into(),
+            powercon_update::Error::NotTheWindow.into(),
             powercon_update::Error::ReadOnly("x".into()).into(),
         ];
         for catalog in [
@@ -875,6 +882,24 @@ mod tests {
         tx.commit().unwrap();
         drop(store);
         assert!(fails(&s, "circuit.create", json!({ "name": "b" })).contains("at most 1000 circuits"));
+    }
+
+    #[test]
+    fn too_many_circuits_are_listed_so_they_can_be_deleted() {
+        let (_dir, s) = session();
+        s.run("circuit.list", &Value::Null).unwrap();
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        for _ in 0..=powercon_model::MAX_CIRCUITS {
+            tx.insert_circuit("x").unwrap();
+        }
+        tx.commit().unwrap();
+        drop(store);
+        let list = s.run("circuit.list", &Value::Null).unwrap();
+        assert_eq!(list.as_array().unwrap().len(), powercon_model::MAX_CIRCUITS + 1);
+        assert_eq!(s.run("consumption.all", &Value::Null).unwrap_err().to_json()["code"], "count");
+        s.run("circuit.delete", &json!({ "circuit": list[0]["id"] })).unwrap();
+        s.run("consumption.all", &Value::Null).unwrap();
     }
 
     #[test]

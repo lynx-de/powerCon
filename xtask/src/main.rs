@@ -30,6 +30,11 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// Cargo runs in the root, so a relative CARGO_TARGET_DIR is below it.
+fn target() -> PathBuf {
+    root().join(std::env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()))
+}
+
 fn cargo() -> Command {
     let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
     c.current_dir(root());
@@ -44,8 +49,7 @@ fn run(name: &str, args: &[&str]) -> Result<(), String> {
 
 fn cli() -> Result<(), String> {
     run("build cli", &["build", "--locked", "--quiet", "-p", "powercon-cli"])?;
-    // Cargo runs in the root, so a relative CARGO_TARGET_DIR is below it.
-    let target = root().join(std::env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()));
+    let target = target();
     let exe = target.join("debug").join(if cfg!(windows) { "powercon-cli.exe" } else { "powercon-cli" });
     // Never the user's own data.
     let data = target.join("xtask-cli-data");
@@ -191,7 +195,7 @@ fn main() -> ExitCode {
         "assets" => assets::check(&root()),
         "layers" => layers::check(&root()),
         "cli" => cli(),
-        "databases" => databases::check(&root()),
+        "databases" => databases::check(),
         "frontend" => frontend(),
         "audit" => audit(),
         _ => Err("usage: cargo xtask ci|fmt|assets|layers|cli|databases|frontend|audit".into()),

@@ -8,8 +8,16 @@ Versions are tags (`YY.WW.NN`) on main.
 - Changing the storage from this computer to an empty database on a server offers to copy the local data there. The local data stays as it was.
 
 ### Fixed
+- Started without a display, the app ends with a message instead of crashing.
 - When the command line changes the storage while the window is open, the window no longer goes on writing to the old one. It follows with its next action and says so.
 - A circuit whose meters cannot be read no longer keeps the other circuits from loading, and it can be deleted.
+- More than 1000 circuits, left by a change from outside, no longer keep the window from loading: they can be deleted there.
+- The message about too many price periods names their number, not an energy.
+- After a dialog from a row menu closes, the keyboard focus returns to the menu button.
+- A `config.json` that breaks while the window is open can be replaced at once, without a restart.
+- Saving the settings keeps stricter file permissions of `config.json`.
+- The download of an update ends after 30 seconds without data instead of hanging for up to ten minutes, and a slow line has three hours for it.
+- A powerCon that starts while another one installs an update no longer deletes the file that one is writing.
 
 ## 26.52.03 — 2026-12-23
 

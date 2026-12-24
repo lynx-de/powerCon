@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use futures_util::{StreamExt, TryStreamExt};
-use powercon_model::{Energy, HtRegister, MAX_CIRCUITS, MAX_METERS, Meter, Price, Reading, Removal, Values};
+use powercon_model::{Energy, HtRegister, MAX_METERS, Meter, Price, Reading, Removal, Values};
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::mysql::MySqlRow;
 use sqlx::postgres::PgRow;
@@ -521,12 +521,9 @@ impl Tx<'_> {
         self.rows::<(T,)>(sql, &[id.into()])?.pop().map(|row| row.0).ok_or(Error::NotFound(what, id))
     }
 
-    /// Ids and names, by name. Sorted here: every database has its own order of letters.
+    /// Ids and names, by name; also more than `MAX_CIRCUITS`, so they can be deleted. Sorted here: every database has its own order of letters.
     pub fn circuits(&mut self) -> Result<Vec<(i64, String)>, Error> {
         let mut rows: Vec<(i64, String)> = self.rows("SELECT id, name FROM circuit", &[])?;
-        if rows.len() > MAX_CIRCUITS {
-            return Err(Error::Count);
-        }
         rows.sort_by(|a, b| (&a.1, a.0).cmp(&(&b.1, b.0)));
         Ok(rows)
     }
@@ -807,6 +804,24 @@ mod tests {
         tx.commit().unwrap();
     }
 
+    /// Only on a server: a read sees one state, also when the server is set to `READ-COMMITTED` (xtask sets MySQL and
+    /// MariaDB so). Leaves the database empty.
+    fn reads_one_state(open: &dyn Fn() -> Store) {
+        let (mut store, mut other) = (open(), open());
+        let mut reader = store.read().unwrap();
+        // The state is taken at the first query, not at the start.
+        assert!(reader.circuits().unwrap().is_empty());
+        let mut tx = other.begin().unwrap();
+        let id = tx.insert_circuit("x").unwrap();
+        tx.commit().unwrap();
+        assert!(reader.circuits().unwrap().is_empty());
+        drop(reader);
+        assert_eq!(store.read().unwrap().circuits().unwrap().len(), 1);
+        let mut tx = other.begin().unwrap();
+        tx.delete_circuit(id).unwrap();
+        tx.commit().unwrap();
+    }
+
     /// As `keeps_everything`: takes over all of a local file, with other ids. Leaves the database empty.
     fn takes_a_copy(open: &dyn Fn() -> Store) {
         let dir = tempfile::tempdir().unwrap();
@@ -886,8 +901,8 @@ mod tests {
     }
 
     #[test]
-    fn more_circuits_or_meters_than_the_model_allows_are_not_read() {
-        assert_eq!((MAX_CIRCUITS, MAX_METERS), (1000, 1000), "as in the statements");
+    fn more_meters_than_the_model_allows_are_not_read_but_circuits_are() {
+        assert_eq!(MAX_METERS, 1000, "as in the statements");
         let dir = tempfile::tempdir().unwrap();
         let mut store = Store::open(&dir.path().join("p.db")).unwrap();
         statement_on(
@@ -902,7 +917,7 @@ mod tests {
              SELECT 1, 'm', 0, '2026-01-01', 0, '2026-01-02', 0 FROM n",
         );
         let mut tx = store.read().unwrap();
-        assert!(matches!(tx.circuits(), Err(Error::Count)));
+        assert_eq!(tx.circuits().unwrap().len(), 1001);
         assert!(matches!(tx.meters(1), Err(Error::Count)));
     }
 
@@ -943,6 +958,7 @@ mod tests {
         keeps_everything(&open);
         undoes_what_is_not_committed(&open);
         takes_a_copy(&open);
+        reads_one_state(&open);
 
         // A connection that ended while the app was idle is replaced.
         let (mut store, mut other) = (open(), open());

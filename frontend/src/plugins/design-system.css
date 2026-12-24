@@ -72,6 +72,12 @@ body::after { background: var(--blob-2); bottom: -16vw; right: -8vw; animation: 
 .v-btn { font-weight: 600; letter-spacing: 0; text-transform: none; }
 .v-btn--variant-flat:not([class*="bg-"]) { background: var(--solid); color: var(--text); }
 .v-btn--variant-flat[class*="bg-"] { border-color: transparent; }
+/* Ghost buttons have no frame; the VBtn default in vuetify.ts gives them one. */
+.v-btn--variant-text { border-color: transparent; }
+/* Disabled: neutral grey fill, muted text, never the accent; Vuetify would keep the colour and lay a dark veil over it. */
+.v-btn--disabled.v-btn--variant-flat { background: color-mix(in srgb, var(--text) 8%, var(--solid)); color: var(--muted); border-color: var(--border); }
+.v-btn--disabled.v-btn--variant-flat > .v-btn__overlay { opacity: 0; }
+.v-btn--disabled:not(.v-btn--variant-flat) { opacity: .5; }
 
 /* Hover = glow, never a lift. Rows, menu items and ghost buttons get primary-soft instead. */
 .v-btn, .v-card--link, .v-list-item--link, .v-chip--link, .v-field {
@@ -105,6 +111,14 @@ body::after { background: var(--blob-2); bottom: -16vw; right: -8vw; animation: 
 
 /* Focus: always visible. */
 :focus-visible { outline: 2px solid var(--primary-text); outline-offset: 2px; }
+/* The field shows the focus itself; a ring around the text inside would be a second frame. */
+.v-field :is(input, textarea):focus-visible { outline: none; }
+/* The drawer cuts off a ring outside of its items. */
+.v-navigation-drawer .v-list-item:focus-visible { outline-offset: -2px; }
+.v-navigation-drawer .v-list-item:focus-visible::after { opacity: 0; }
+/* Drawer items: body and caption size of the type scale. */
+.v-navigation-drawer .v-list-item-title { font-size: 14px; letter-spacing: 0; }
+.v-navigation-drawer .v-list-item-subtitle { font-size: 12px; letter-spacing: 0; }
 
 /* Motion (owner, 2026-12-21): everything that appears, leaves or changes is animated. Enter is slower than
    leave; transform, opacity and a small blur only (never backdrop-filter). Spring only for indicators, marks and badges. */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Everything about one circuit (draft B): its meters as a timeline, its readings and its reading years.
-import { computed, ref, shallowRef, type Component } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mdiDelete, mdiDotsVertical, mdiPencil, mdiPlus, mdiSwapHorizontal } from '@mdi/js'
 import CircuitDialog from '../components/CircuitDialog.vue'
@@ -38,7 +38,11 @@ const values = (v: Values, m: Meter) => registers(kindOf(v)).map(r => `${registe
 /** One dialog at a time; `text` is the body of a question without fields. */
 const dialog = shallowRef<{ key: number, view: Component, props: object, text?: string } | null>(null)
 const isOpen = ref(false)
+/** The button of the row menu a dialog was opened from; the focus goes back to it. */
+let opener: HTMLElement | null = null
+watch(isOpen, async open => { if (!open) { await nextTick(); opener?.focus() } })
 function show (view: Component, given: object = {}, text?: string) {
+  opener = document.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded="true"]')
   dialog.value = { key: (dialog.value?.key ?? 0) + 1, view, props: view === FormDialog ? given : { store: props.store, circuit: props.circuit, ...given }, text }
   isOpen.value = true
 }

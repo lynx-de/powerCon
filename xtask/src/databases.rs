@@ -1,6 +1,5 @@
 //! The storage tests against PostgreSQL, MySQL and MariaDB, each in a fresh Docker container.
 
-use std::path::Path;
 use std::process::Command;
 
 /// (variable with the port, port, image)
@@ -40,21 +39,23 @@ fn remove() {
     }
 }
 
-pub fn check(root: &Path) -> Result<(), String> {
+pub fn check() -> Result<(), String> {
     eprintln!("== databases");
     remove();
-    let result = run(root);
+    let result = run();
     remove();
     result
 }
 
-fn run(root: &Path) -> Result<(), String> {
+fn run() -> Result<(), String> {
     let secrets = docker(&["run", "--rm", "--entrypoint", "sh", "mariadb:11.8", "-c", SECRETS], &[])?;
     let (password, pem) = secrets.split_once('\n').ok_or("openssl made no password")?;
     // Only the certificate, the key stays off the disk.
     let certificate =
         pem.find("-----BEGIN CERTIFICATE").and_then(|at| pem.get(at..)).ok_or("openssl made no certificate")?;
-    let file = root.join("target").join("xtask-databases.pem");
+    let target = crate::target();
+    std::fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?;
+    let file = target.join("xtask-databases.pem");
     std::fs::write(&file, certificate).map_err(|e| format!("{}: {e}", file.display()))?;
 
     let mut test = crate::cargo();
@@ -76,6 +77,9 @@ fn run(root: &Path) -> Result<(), String> {
         args.push(image);
         if image.starts_with("postgres") {
             args.extend(["sh", "-c", POSTGRES]);
+        } else {
+            // Less than powerCon needs for a read: the tests see whether it asks for more itself.
+            args.push("--transaction-isolation=READ-COMMITTED");
         }
         eprintln!("== {image} on port {port}");
         docker(

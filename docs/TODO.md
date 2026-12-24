@@ -20,20 +20,22 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 8 | **`npm audit` reports `minimatch` below `@vue/test-utils`** | Frontend | ☐ Open |
 | 9 | **Reading years with a gap or only a few days mislead** (`crates/model/src/consumption.rs`) | Backend | ✅ Done |
 | 10 | **Small findings from the reviews of M1** | Backend | ✅ Done 2026-12-22 |
-| 11 | **Small findings from the reviews of M2** | Backend, Frontend | ◐ In progress — macOS/Windows look, `rust-ui` defaults |
+| 11 | **Small findings from the reviews of M2** | Backend, Frontend | ◐ In progress — macOS/Windows look |
 | 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ✅ Done |
 | 13 | **Small findings from the reviews and browser check of M3** | Frontend | ✅ Done 2026-12-21 |
 | 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ◐ In progress — keychain on KWallet, macOS and Windows |
 | 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ✅ Done 2026-12-24 |
-| 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ☐ Open |
-| 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ☐ Open |
-| 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ☐ Open |
-| 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
+| 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ✅ Done 2026-12-24 |
+| 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ✅ Done 2026-12-24 |
+| 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ◐ In progress — run `cargo xtask databases` |
+| 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — container build not yet run by a release tag |
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
-| 21 | **Small findings from the reviews of `crates/update`** | Backend | ☐ Open |
-| 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ☐ Open |
+| 21 | **Small findings from the reviews of `crates/update`** | Backend | ◐ In progress — deprecated ring provider of `rustls` (D18) |
+| 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ✅ Done 2026-12-24 |
 | 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ✅ Done 2026-12-24 |
-| 24 | **More than 1000 circuits keep the window from loading** (`circuit.list`) | Frontend, Backend | ☐ Open |
+| 24 | **More than 1000 circuits keep the window from loading** (`circuit.list`) | Frontend, Backend | ✅ Done 2026-12-24 |
+| 25 | **Many circuits may load the window very slowly** (`load()` in `frontend/src/store.ts`) | Frontend | ☐ Open |
+| 26 | **Menu entries are 16 px instead of the 14 px of the design system** (`rust-ui` skill, optimized-workflow plugin) | Frontend | ☐ Open |
 
 ---
 
@@ -117,14 +119,13 @@ No two circuits can be given the same name (D24 in [decisions.md](decisions.md),
 <a id="11"></a>
 ## 11. Small findings from the reviews of M2 — ◐ In progress
 
-Done on 2026-12-21: settings changes are locked against each other and no longer follow a link, a too large or broken `config.json` is named and can be replaced (`settings.reset`), `gsettings` has a fixed path, the date picker opens beside the field, the mock follows the core, and HT/NT meters have more tests.
+Done on 2026-12-21: settings changes are locked against each other and no longer follow a link, a too large or broken `config.json` is named and can be replaced (`settings.reset`), `gsettings` has a fixed path, the date picker opens beside the field, the mock follows the core, and HT/NT meters have more tests. Done on 2026-12-24: the frame, focus and drawer text rules moved from `frontend/src/App.vue` into the design system of the `rust-ui` skill.
 
 **What is left.**
 
 - The look of the system was tried on Linux only. The Windows part of `src-tauri/src/appearance.rs` compiles, the macOS part could not be compiled on Linux. Needs both systems.
-- Ghost buttons get a frame from the `VBtn` default of the design system; `frontend/src/App.vue` takes it away, and the second focus frame inside text fields and the cut-off one in the drawer too. It also sets the text size of the items there. All of it belongs in the `rust-ui` skill.
 
-**Blocked on:** the look on Windows and macOS: no access to either (postponed 2026-12-22). The rest is not blocked.
+**Blocked on:** the look on Windows and macOS: no access to either (postponed 2026-12-22).
 
 <a id="12"></a>
 ## 12. Texts of database errors may name connection data — ✅ Done
@@ -165,47 +166,38 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 The error stays with the circuit: the others load, and the circuit can be deleted without its meters being read (`circuit()` in `frontend/src/store.ts`, `circuit.delete`). What was it: `circuit.show` stood outside the `try`, and `circuit.delete` read the meters even when confirmed. More than 1000 circuits is entry 24.
 
 <a id="16"></a>
-## 16. `powercon` panics when there is no display — ☐ Open
+## 16. `powercon` panics when there is no display — ✅ Done 2026-12-24
 
-**What happens.** Without a display, `run_app` (`src-tauri/src/lib.rs`) ends with a panic inside `tao`/GTK and exit code 101 instead of a message. It breaks the rule "never crash", though the panic is not in our code.
-
-**How it was found.** Seen at runtime while fixing the review findings of entry 4.
-
-**Blocked on:** nothing
+`run_app` (`src-tauri/src/lib.rs`) starts GTK itself and returns an error without a display, so the program ends with a message and exit code 1; test in `apps/powercon/tests/no_display.rs`. What was it: a panic inside `tao`/GTK and exit code 101.
 
 <a id="17"></a>
-## 17. Migration checksums may depend on the line endings of the checkout — ☐ Open
+## 17. Migration checksums may depend on the line endings of the checkout — ✅ Done 2026-12-24
 
-**What happens.** The repo has no `.gitattributes`. A Windows checkout with `autocrlf` may give the files in `crates/store/migrations` other checksums, so a Windows build could take a database created on Linux for the one of another program.
-
-**How it was found.** Code review of entries 1 to 14, by reading; how `sqlx` treats line endings was not checked.
-
-**Blocked on:** nothing; settle it before the Windows package in M6.
+`.gitattributes` checks the files in `crates/store/migrations` out with LF on every system, so all builds carry the same checksums. Was it: `sqlx` checksums the bytes of a migration, so a Windows checkout with `autocrlf` could make a build that took a database created on Linux for the one of another program.
 
 <a id="18"></a>
-## 18. Small findings from working through entries 1 to 14 — ☐ Open
+## 18. Small findings from working through entries 1 to 14 — ◐ In progress
 
-**What happens.**
+**What is left.** `cargo xtask databases`, which now sets MySQL and MariaDB to `READ-COMMITTED` and checks that a read still sees one state, has not run: Docker was not running (2026-12-24). That check has never been seen to fail: run it once without the `SET TRANSACTION ISOLATION LEVEL` statement in `crates/store/src/lib.rs` too and expect MySQL and MariaDB to fail.
 
-- `errorText` (`frontend/src/format.ts`) formats every `max` as kWh, so the text for too many price periods (`price_count`) names an energy instead of a number.
-- After a dialog opened from a row menu closes, the focus is on `BODY` instead of the menu button (`CircuitPage.vue`, `PricesPage.vue`; seen in the browser).
-- A `config.json` that breaks while the window is open is reported only on the settings page; the button to replace it comes after a restart (`changeSettings` in `frontend/src/store.ts`).
-- `Settings` replaces `config.json` with a file of default permissions, so a stricter mode set by the user is lost. The file holds host and user, never the password.
-- `cargo xtask databases` writes its certificate to `target/` in the repo and ignores `CARGO_TARGET_DIR`; without that folder it may fail.
-- The isolation level for reads on MySQL and MariaDB has no test against a server set to `READ-COMMITTED`.
+**Done** 2026-12-24: the message for too many price periods names their number; the focus returns to the row menu button after its dialog closes; a `config.json` that breaks while the window is open offers its replacement at once; saving keeps the permissions of `config.json` (Unix); `cargo xtask databases` writes its certificate to the target directory.
 
 **How it was found.** Work on and reviews of entries 1 to 14; where nothing else is said, by reading.
 
-**Blocked on:** nothing
+**Blocked on:** a running Docker daemon
 
 <a id="19"></a>
-## 19. The release builds on `ubuntu-22.04`, which GitHub retires in April 2027 — ☐ Open
+## 19. The release builds on `ubuntu-22.04`, which GitHub retires in April 2027 — ◐ In progress
 
-**What happens.** The runner label is deprecated since 2026-09-17, has announced brownouts and is removed on 2027-04-17 (actions/runner-images #14254). Both the check and the release build use it, because the AppImage must be built on the oldest system it should run on (D29). Building in an `ubuntu:22.04` container, or moving to 24.04 and dropping older systems, would replace it.
+**What is left.** The new release job has not run: it starts only for a release tag. The next release shows whether the packages installed in the container are enough; if not, the job fails before anything is signed or published.
+
+**Done** 2026-12-24: the release is built in an `ubuntu:22.04` container (pinned by digest) on `ubuntu-latest`, so the AppImage still runs on the same oldest system (D29). The check runs on `ubuntu-latest` without a container: its binary is not shipped, and as root a test of the updater would fail.
+
+**Was it:** the runner label is deprecated since 2026-09-17, has announced brownouts and is removed on 2027-04-17 (actions/runner-images #14254).
 
 **How it was found.** Work on the release pipeline, web search.
 
-**Blocked on:** nothing
+**Blocked on:** the next release tag
 
 <a id="20"></a>
 ## 20. The release workflow's "tag is on main" check stops only mistakes — ☐ Open
@@ -217,27 +209,20 @@ The error stays with the circuit: the others load, and the circuit can be delete
 **Blocked on:** nothing
 
 <a id="21"></a>
-## 21. Small findings from the reviews of `crates/update` — ☐ Open
+## 21. Small findings from the reviews of `crates/update` — ◐ In progress
 
-**What happens.**
+**What is left.** `rustls` deprecates its ring provider (no post-quantum key exchange); `crates/update` allows the warning because D18 chose ring. Keep it, or change D18: the owner decides.
 
-- A stalled download cannot be cancelled and hangs until the limit of ten minutes; a slow line that needs longer for the whole file fails.
-- `rustls` deprecates its ring provider (no post-quantum key exchange); `crates/update` allows the warning because of D18.
-- `cleanup` removes every `<program>.new<pid>`, also the one another running window is still writing; that install then fails and the old program stays.
-- Before M6: on Windows and macOS `target()` names the running program, so `powercon-cli run app.installUpdate` would put the window program in its place. Only the AppImage check keeps the command line out today.
+**Done** 2026-12-24: a download ends after 30 seconds without data, and a slow line has three hours for it; there is still no button to cancel. `cleanup` deletes nothing while a `.new` file is less than an hour old, because another window may be installing. Only the window can install (`Session::allow_update`), so on Windows and macOS the command line cannot be replaced by the window program. See [updater.md](updater.md).
 
 **How it was found.** Code and security review of `crates/update`, by reading; the deprecation by clippy.
 
-**Blocked on:** nothing
+**Blocked on:** the owner's decision on D18
 
 <a id="22"></a>
-## 22. `rust-release` skill still describes egui apps — ☐ Open
+## 22. `rust-release` skill still describes egui apps — ✅ Done 2026-12-24
 
-**What happens.** The updater, version entry and About dialog of the skill are now the Tauri ones, but `raise.rs`, `browser.rs`, "Report a problem" and parts of the restart and tray text are still egui code, although `rust-ui` decides for Tauri.
-
-**How it was found.** Moving the updater into the skill.
-
-**Blocked on:** nothing
+The skill `rust-release` of the optimized-workflow plugin describes Tauri apps: `raise.rs`, `browser.rs`, "Report a problem", restart and tray, and its updater copy behaves like [the updater here](updater.md). What was it: parts were still egui code.
 
 <a id="23"></a>
 ## 23. A running powerCon keeps its storage when another one changes it — ✅ Done 2026-12-24
@@ -245,10 +230,24 @@ The error stays with the circuit: the others load, and the circuit can be delete
 Commands on the data are refused until `storage.reopen`, and the window follows by itself (D31). What was it: `Session` opened the database once and went on writing to the old one.
 
 <a id="24"></a>
-## 24. More than 1000 circuits keep the window from loading — ☐ Open
+## 24. More than 1000 circuits keep the window from loading — ✅ Done 2026-12-24
 
-**What happens.** When a change from outside left more than 1000 circuits, `circuit.list` fails with `count`. The window then shows none, so none can be deleted there; on the command line `circuit.delete` works for whoever knows an id. powerCon itself creates no more than 1000.
+`circuit.list` gives every circuit, so the window loads them and each can be deleted; only the total in "All circuits" refuses more than 1000 ([Data](architecture.md#data)). What was it: `Tx::circuits` failed with `count`, and so did the list.
 
-**How it was found.** Split off from entry 15; by reading, not verified at runtime.
+<a id="25"></a>
+## 25. Many circuits may load the window very slowly — ☐ Open
+
+**What happens.** `load()` (`frontend/src/store.ts`) reads all circuits at once with `Promise.all`, about four commands for each. Since entry 24 the list may hold thousands of them, so the window may load very slowly. powerCon itself creates no more than 1000.
+
+**How it was found.** Work on entry 24, by reading; not verified at runtime.
+
+**Blocked on:** nothing
+
+<a id="26"></a>
+## 26. Menu entries are 16 px instead of the 14 px of the design system — ☐ Open
+
+**What happens.** The type scale of the `rust-ui` skill (`references/design-system.md`) has 14 px as its base, but the entries of a dropdown menu are drawn with 16 px. It belongs in `design-system.css` of the skill, then in the copy in `frontend/src/plugins`.
+
+**How it was found.** Browser check of entry 11.
 
 **Blocked on:** nothing

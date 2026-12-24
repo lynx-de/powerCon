@@ -66,7 +66,7 @@ impl Settings {
         Ok(settings)
     }
 
-    /// Renames a file that is not a config file, so the defaults apply, and says whether it did. It is kept: it says
+    /// Replaces a file that is not a config file with the defaults and says whether it did. A copy is kept: it says
     /// where the data is. A file that only cannot be read right now is an error and stays.
     pub fn reset(dir: &Path) -> Result<(Settings, bool), Error> {
         let _lock = lock(dir).map_err(Error::Config)?;
@@ -77,8 +77,11 @@ impl Settings {
             Err(e) => return Err(e),
         }
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-        std::fs::rename(dir.join(FILE), dir.join(format!("{FILE}.broken-{now}"))).map_err(Error::Config)?;
-        Ok((Settings::default(), true))
+        // Copied, not renamed: the old file stays in place until `write` has taken its mode.
+        std::fs::copy(dir.join(FILE), dir.join(format!("{FILE}.broken-{now}"))).map_err(Error::Config)?;
+        let settings = Settings::default();
+        settings.write(dir).map_err(Error::Config)?;
+        Ok((settings, true))
     }
 
     /// Replaces the file in one step, so a crash leaves the old or the new one.
@@ -90,6 +93,13 @@ impl Settings {
             _ => {}
         }
         let mut file = File::create_new(&new)?;
+        // A mode the user made stricter stays.
+        #[cfg(unix)]
+        match std::fs::metadata(dir.join(FILE)) {
+            Ok(old) => file.set_permissions(old.permissions())?,
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+            Err(_) => {}
+        }
         file.write_all(&serde_json::to_vec_pretty(self)?)?;
         file.sync_all()?;
         std::fs::rename(new, dir.join(FILE))
@@ -133,12 +143,37 @@ mod tests {
         for text in ["", "{\"dark\":", "[1]", &" ".repeat(MAX_BYTES as usize + 1)] {
             std::fs::write(&file, text).unwrap();
             assert!(Settings::reset(dir.path()).unwrap().1);
-            assert!(!file.exists());
+            assert_eq!(Settings::load(dir.path()).unwrap(), Settings::default());
         }
         // Reading a folder is an I/O error, as a missing right would be.
+        std::fs::remove_file(&file).unwrap();
         std::fs::create_dir(&file).unwrap();
         assert!(matches!(Settings::reset(dir.path()), Err(Error::Config(_))));
         assert!(file.is_dir(), "it stays");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stricter_mode_of_the_file_stays() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE);
+        std::fs::write(&file, "{}").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        Settings::update(dir.path(), |s| s.dark = Some(true)).unwrap();
+        assert_eq!(std::fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_stricter_mode_stays_after_a_reset() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE);
+        std::fs::write(&file, "{ broken").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(Settings::reset(dir.path()).unwrap().1);
+        assert_eq!(std::fs::metadata(file).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
     #[cfg(unix)]

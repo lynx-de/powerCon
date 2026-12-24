@@ -118,6 +118,9 @@ fn write_new(path: &Path, data: &[u8]) -> std::io::Result<()> {
     f.sync_all()
 }
 
+/// Writing a new program takes seconds; one older than this belongs to an install that was cut off.
+const LEFT_OVER: Duration = Duration::from_secs(3600);
+
 /// Put `data` at `target`. When that fails, `target` is as before.
 pub fn install(target: &Path, data: &[u8]) -> Result<()> {
     let new = own(target, ".new");
@@ -137,20 +140,30 @@ pub fn install(target: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Remove what an earlier update left (call at start; a file that still runs stays).
+/// Remove what an earlier update left (call at start; a file that still runs stays). While another process may be
+/// installing, everything stays: it needs its `.new`, and `.old` to go back.
 pub fn cleanup(target: &Path) {
-    let _ = std::fs::remove_file(sibling(target, ".old"));
-    for n in 1..=MORE_ASIDE {
-        let _ = std::fs::remove_file(sibling(target, &format!(".old{n}")));
-    }
     let (Some(dir), Some(name)) = (target.parent(), target.file_name().and_then(|n| n.to_str())) else { return };
-    let ours = |f: &str| {
-        let rest = f.strip_prefix(name).and_then(|r| r.strip_prefix(".new").or_else(|| r.strip_prefix(".probe")));
-        rest.is_some_and(|pid| pid.bytes().all(|b| b.is_ascii_digit()))
+    let ours = |f: &str, suffix: &str| {
+        let pid = f.strip_prefix(name).and_then(|r| r.strip_prefix(suffix));
+        pid.is_some_and(|pid| pid.bytes().all(|b| b.is_ascii_digit()))
     };
+    let mut left = vec![sibling(target, ".old")];
+    left.extend((1..=MORE_ASIDE).map(|n| sibling(target, &format!(".old{n}"))));
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        if entry.file_name().to_str().is_some_and(ours) {
-            let _ = std::fs::remove_file(entry.path());
+        let file = entry.file_name();
+        let Some(file) = file.to_str() else { continue };
+        if ours(file, ".new") {
+            let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+            if age.is_none_or(|age| age < LEFT_OVER) {
+                return;
+            }
+            left.push(entry.path());
+        } else if ours(file, ".probe") {
+            left.push(entry.path());
         }
+    }
+    for file in left {
+        let _ = std::fs::remove_file(file);
     }
 }
