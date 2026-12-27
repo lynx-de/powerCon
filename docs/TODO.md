@@ -27,8 +27,8 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ✅ Done 2026-12-24 |
 | 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ✅ Done 2026-12-24 |
 | 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ✅ Done 2026-12-24 |
-| 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ◐ In progress — run `cargo xtask databases` |
-| 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — container build not yet run by a release tag |
+| 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ✅ Done 2026-12-27 |
+| 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — works locally, not yet run by a release tag |
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — owner's decision on D27 |
 | 21 | **Small findings from the reviews of `crates/update`** | Backend | ◐ In progress — deprecated ring provider of `rustls` (D18) |
 | 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ✅ Done 2026-12-24 |
@@ -180,20 +180,20 @@ The error stays with the circuit: the others load, and the circuit can be delete
 `.gitattributes` checks the files in `crates/store/migrations` out with LF on every system, so all builds carry the same checksums. Was it: `sqlx` checksums the bytes of a migration, so a Windows checkout with `autocrlf` could make a build that took a database created on Linux for the one of another program.
 
 <a id="18"></a>
-## 18. Small findings from working through entries 1 to 14 — ◐ In progress
+## 18. Small findings from working through entries 1 to 14 — ✅ Done 2026-12-27
 
-**What is left.** `cargo xtask databases`, which now sets MySQL and MariaDB to `READ-COMMITTED` and checks that a read still sees one state, has not run: Docker was not running (2026-12-24). That check has never been seen to fail: run it once without the `SET TRANSACTION ISOLATION LEVEL` statement in `crates/store/src/lib.rs` too and expect MySQL and MariaDB to fail.
+**Done** 2026-12-27: `cargo xtask databases`, which sets MySQL and MariaDB to `READ-COMMITTED` and checks that a read still sees one state, passes. Without the `SET TRANSACTION ISOLATION LEVEL` statement in `crates/store/src/lib.rs` that check fails on MySQL and MariaDB, as it should.
 
 **Done** 2026-12-24: the message for too many price periods names their number; the focus returns to the row menu button after its dialog closes; a `config.json` that breaks while the window is open offers its replacement at once; saving keeps the permissions of `config.json` (Unix); `cargo xtask databases` writes its certificate to the target directory.
 
 **How it was found.** Work on and reviews of entries 1 to 14; where nothing else is said, by reading.
 
-**Blocked on:** a running Docker daemon
-
 <a id="19"></a>
 ## 19. The release builds on `ubuntu-22.04`, which GitHub retires in April 2027 — ◐ In progress
 
-**What is left.** The new release job has not run: it starts only for a release tag. The next release shows whether the packages installed in the container are enough; if not, the job fails before anything is signed or published.
+**What is left.** The new release job has not run on GitHub: it starts only for a release tag. Only GitHub's own actions (checkout, Node.js, upload) are untried in the container; if one fails, the job stops before anything is signed or published.
+
+**Checked** 2026-12-27: the job's own steps, taken from `ci.yml`, ran locally in the same `ubuntu:22.04` image, from the packages to the AppImage, which starts and names its version. The installed packages are enough, and the program needs glibc 2.34 or newer (22.04 has 2.35).
 
 **Done** 2026-12-24: the release is built in an `ubuntu:22.04` container (pinned by digest) on `ubuntu-latest`, so the AppImage still runs on the same oldest system (D29). The check runs on `ubuntu-latest` without a container: its binary is not shipped, and as root a test of the updater would fail.
 
