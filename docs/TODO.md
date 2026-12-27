@@ -23,14 +23,14 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 11 | **Small findings from the reviews of M2** | Backend, Frontend | ◐ In progress — macOS/Windows look |
 | 12 | **Texts of database errors may name connection data** (`Error::to_json`) | Backend | ✅ Done |
 | 13 | **Small findings from the reviews and browser check of M3** | Frontend | ✅ Done 2026-12-21 |
-| 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ◐ In progress — keychain on KWallet, macOS and Windows |
+| 14 | **Small findings from the reviews and browser check of M4** | Backend, Frontend, Ops | ◐ In progress — keychain on macOS and Windows |
 | 15 | **One circuit that cannot be read keeps the whole window from loading** (`frontend/src/store.ts`) | Frontend, Backend | ✅ Done 2026-12-24 |
 | 16 | **`powercon` panics when there is no display** (`run_app`) | Backend | ✅ Done 2026-12-24 |
 | 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ✅ Done 2026-12-24 |
 | 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ✅ Done 2026-12-27 |
 | 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — works locally, not yet run by a release tag |
 | 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — owner's decision on D27 |
-| 21 | **Small findings from the reviews of `crates/update`** | Backend | ◐ In progress — deprecated ring provider of `rustls` (D18) |
+| 21 | **Small findings from the reviews of `crates/update`** | Backend | ✅ Done 2026-12-27 |
 | 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ✅ Done 2026-12-24 |
 | 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ✅ Done 2026-12-24 |
 | 24 | **More than 1000 circuits keep the window from loading** (`circuit.list`) | Frontend, Backend | ✅ Done 2026-12-24 |
@@ -40,6 +40,7 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 28 | **Two small findings in the store** (`crates/store/src/lib.rs`) | Backend | ☐ Open |
 | 29 | **The value in a select field is 16 px next to 14 px options** (`rust-ui` skill, optimized-workflow plugin) | Frontend | ☐ Open |
 | 30 | **A row stands twice in the revision history** (`docs/architecture.md`) | Docs | ☐ Open |
+| 31 | **Loose ends of the switch to `aws-lc-rs`** (D18) | Ops, Docs | ☐ Open |
 
 ---
 
@@ -148,7 +149,9 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 <a id="14"></a>
 ## 14. Small findings from the reviews and browser check of M4 — ◐ In progress
 
-**What is left.** The keychain was not tried with KWallet, macOS or Windows. The owner can try KWallet on the KDE desktop; macOS and Windows need other computers.
+**What is left.** The keychain was not tried on macOS or Windows; both need other computers.
+
+**Checked** 2026-12-27: with KWallet (Plasma 6.8, wallet unlocked) `powercon-cli` keeps the password on `storage.change`, a new process connects with it, a refused password leaves the kept one alone, and the password is in no file of powerCon. After the entry was deleted from the wallet, the connection is refused. Not tried: a locked wallet, which asks for its own password.
 
 **Done** 2026-12-22, see [Data](architecture.md#data) and D20, D22, D23 in [decisions.md](decisions.md):
 
@@ -162,7 +165,7 @@ The row menu of a price period stays in sight in a narrow window (the tables the
 
 **How it was found.** Code and security review and browser check of M4, and the reviews of entry 3.
 
-**Blocked on:** a manual trial by the owner: KWallet can be tried now; macOS and Windows are postponed (no access, 2026-12-22)
+**Blocked on:** no access to macOS and Windows (postponed 2026-12-22)
 
 <a id="15"></a>
 ## 15. One circuit that cannot be read keeps the whole window from loading — ✅ Done 2026-12-24
@@ -224,15 +227,13 @@ The error stays with the circuit: the others load, and the circuit can be delete
 **Blocked on:** the owner's decision between A, B and C
 
 <a id="21"></a>
-## 21. Small findings from the reviews of `crates/update` — ◐ In progress
+## 21. Small findings from the reviews of `crates/update` — ✅ Done 2026-12-27
 
-**What is left.** `rustls` deprecates its ring provider (no post-quantum key exchange); `crates/update` allows the warning because D18 chose ring. Keep it, or change D18: the owner decides.
+**Done** 2026-12-27: TLS goes through `aws-lc-rs` instead of `ring`, which `rustls` deprecates (D18, owner). `cargo xtask ci` and `cargo xtask databases` pass, and in the `ubuntu:22.04` container of the release `powercon` builds with the packages installed there, needs glibc 2.34 as before and asks GitHub for updates. Windows and macOS: entry 31.
 
 **Done** 2026-12-24: a download ends after 30 seconds without data, and a slow line has three hours for it; there is still no button to cancel. `cleanup` deletes nothing while a `.new` file is less than an hour old, because another window may be installing. Only the window can install (`Session::allow_update`), so on Windows and macOS the command line cannot be replaced by the window program. See [updater.md](updater.md).
 
 **How it was found.** Code and security review of `crates/update`, by reading; the deprecation by clippy.
-
-**Blocked on:** the owner's decision on D18
 
 <a id="22"></a>
 ## 22. `rust-release` skill still describes egui apps — ✅ Done 2026-12-24
@@ -301,3 +302,16 @@ Menu entries, the lists of select fields included, are 14 px (subtitles 12 px), 
 **How it was found.** Work on entry 25.
 
 **Blocked on:** nothing
+
+<a id="31"></a>
+## 31. Loose ends of the switch to `aws-lc-rs` — ☐ Open
+
+**What happens.**
+
+- The copy of `crates/update` in the `rust-release` skill and the table in the `rust-app` skill (`references/workspace.md`) still name `ring`. The crate is meant to be the same in every app (D25).
+- `aws-lc-sys` was built only on Linux. On Windows it needs NASM or its prebuilt objects; check with the packages of M6, macOS as well.
+- `CLAUDE.md` allows C code only as bundled SQLite and the webview; the exception for TLS (D18) is missing there, already since `ring`.
+
+**How it was found.** Work on and code review of entry 21; by reading.
+
+**Blocked on:** nothing for the skills and `CLAUDE.md`; M6 for Windows and macOS

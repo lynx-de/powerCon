@@ -263,11 +263,9 @@ impl Updater {
 
     /// One request, without credentials and without following anything.
     fn get(&self, url: &str, timeout: Duration) -> Result<ureq::http::Response<ureq::Body>> {
-        // ring by D18; rustls deprecates it for its lack of post-quantum key exchange.
-        #[allow(deprecated)]
         let tls = TlsConfig::builder()
             .root_certs(RootCerts::PlatformVerifier)
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
             .build();
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .tls_config(tls)

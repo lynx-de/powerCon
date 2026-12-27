@@ -1,6 +1,6 @@
 # powerCon: decisions
 
-> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-24 · **Change:** minor (D30)
+> **Last reviewed:** 2026-12-21 · **Last updated:** 2026-12-27 · **Change:** minor (D18)
 
 ## D1 — Layout: circuit first (owner, 2026-12-21)
 
@@ -70,9 +70,9 @@ A period "2024–2025" of one circuit is not added to the year 2025 of another. 
 
 Also a circuit without meters: its price periods are typed in by hand and would be gone.
 
-## D18 — TLS through rustls with ring (owner, 2026-12-21)
+## D18 — TLS through rustls with aws-lc-rs (owner, 2026-12-21, changed 2026-12-27)
 
-The second exception to "no C code" after D3: `ring` holds C and assembly. It is the TLS of the `rust-app` conventions, and the alternative, the TLS of the system, means OpenSSL on Linux and one more library the AppImage depends on. The certificates come from the system's store, so a CA of the own network counts once the system trusts it.
+The second exception to "no C code" after D3: `aws-lc-rs` holds C and assembly. It is the default of rustls and has post-quantum key exchange. Until 2026-12-27 it was `ring`, which has none and which rustls deprecates for that. The alternative, the TLS of the system, means OpenSSL on Linux and one more library the AppImage depends on. The certificates come from the system's store, so a CA of the own network counts once the system trusts it.
 
 ## D19 — On a server every command that changes data locks the same rows (2026-12-21)
 
@@ -132,6 +132,7 @@ Every command on the data compares the server of its open database with `config.
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-27 | minor | D18: `aws-lc-rs` instead of `ring` |
 | 2026-12-24 | minor | D31: a storage changed by another powerCon; D30 adjusted |
 | 2026-12-24 | minor | D30: local data moves to an empty server; D22 adjusted |
 | 2026-12-22 | minor | D29: AppImage with the system's WebKitGTK |
