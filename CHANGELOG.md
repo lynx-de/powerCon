@@ -2,18 +2,14 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
-## Unreleased
-
-### Changed
-- The window loads faster, above all with many circuits or a database on a distant server.
-- Encrypted connections, for updates and to a database server, use post-quantum key exchange when the other side offers it.
-
-## 26.52.04 — 2026-12-24
+## 26.52.04 — 2026-12-27
 
 ### New
 - Changing the storage from this computer to an empty database on a server offers to copy the local data there. The local data stays as it was.
 
 ### Changed
+- The window loads faster, above all with many circuits or a database on a distant server.
+- Encrypted connections, for updates and to a database server, use post-quantum key exchange when the other side offers it.
 - Disabled buttons are grey.
 
 ### Fixed
