@@ -2,6 +2,11 @@
 
 Versions are tags (`YY.WW.NN`) on main.
 
+## Unreleased
+
+### Changed
+- The window loads faster, above all with many circuits or a database on a distant server.
+
 ## 26.52.04 — 2026-12-24
 
 ### New

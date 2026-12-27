@@ -24,6 +24,7 @@ pub fn commands() -> &'static [CommandSpec] {
         app::UPDATE_STATUS,
         circuit::LIST,
         circuit::SHOW,
+        circuit::ALL,
         circuit::CREATE,
         circuit::RENAME,
         circuit::DELETE,
@@ -60,6 +61,12 @@ fn params<T: DeserializeOwned>(params: &Value) -> Result<T, Error> {
 /// Tells `null` from a missing field; with `#[serde(default, deserialize_with = "present")]`.
 fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
     Option::deserialize(d).map(Some)
+}
+
+/// Whether the data of a circuit is wrong, not the connection or the storage as a whole.
+fn is_of_data(e: &Error) -> bool {
+    use powercon_store::Error as S;
+    matches!(e, Error::Model(_) | Error::Store(S::Database(_) | S::Count))
 }
 
 /// The answer to stored values: the id, and the warning when they are unusually high.

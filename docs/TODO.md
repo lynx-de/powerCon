@@ -29,13 +29,17 @@ Numbers are permanent. They are never renumbered or reused, and shipped entries 
 | 17 | **Migration checksums may depend on the line endings of the checkout** | Ops | ✅ Done 2026-12-24 |
 | 18 | **Small findings from working through entries 1 to 14** | Backend, Frontend, Ops | ◐ In progress — run `cargo xtask databases` |
 | 19 | **The release builds on `ubuntu-22.04`, which GitHub retires in April 2027** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — container build not yet run by a release tag |
-| 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ☐ Open |
+| 20 | **The release workflow's "tag is on main" check stops only mistakes** (`.github/workflows/ci.yml`) | Ops | ◐ In progress — owner's decision on D27 |
 | 21 | **Small findings from the reviews of `crates/update`** | Backend | ◐ In progress — deprecated ring provider of `rustls` (D18) |
 | 22 | **`rust-release` skill still describes egui apps** (optimized-workflow plugin) | Ops | ✅ Done 2026-12-24 |
 | 23 | **A running powerCon keeps its storage when another one changes it** | Backend | ✅ Done 2026-12-24 |
 | 24 | **More than 1000 circuits keep the window from loading** (`circuit.list`) | Frontend, Backend | ✅ Done 2026-12-24 |
-| 25 | **Many circuits may load the window very slowly** (`load()` in `frontend/src/store.ts`) | Frontend | ☐ Open |
-| 26 | **Menu entries are 16 px instead of the 14 px of the design system** (`rust-ui` skill, optimized-workflow plugin) | Frontend | ☐ Open |
+| 25 | **Many circuits may load the window very slowly** (`load()` in `frontend/src/store.ts`) | Frontend, Backend | ✅ Done 2026-12-27 |
+| 26 | **Menu entries are 16 px instead of the 14 px of the design system** (`rust-ui` skill, optimized-workflow plugin) | Frontend | ✅ Done 2026-12-27 |
+| 27 | **Limits and a server test for `circuit.all`** (`crates/engine/src/cmd/circuit.rs`) | Backend | ☐ Open |
+| 28 | **Two small findings in the store** (`crates/store/src/lib.rs`) | Backend | ☐ Open |
+| 29 | **The value in a select field is 16 px next to 14 px options** (`rust-ui` skill, optimized-workflow plugin) | Frontend | ☐ Open |
+| 30 | **A row stands twice in the revision history** (`docs/architecture.md`) | Docs | ☐ Open |
 
 ---
 
@@ -200,13 +204,24 @@ The error stays with the circuit: the others load, and the circuit can be delete
 **Blocked on:** the next release tag
 
 <a id="20"></a>
-## 20. The release workflow's "tag is on main" check stops only mistakes — ☐ Open
+## 20. The release workflow's "tag is on main" check stops only mistakes — ◐ In progress
 
 **What happens.** The check is part of the workflow of the tagged commit, and `main` is not protected. Somebody with an admin token, such as a local tool that uses it, can tag any commit with a changed workflow and get it signed. D27 accepts a taken-over account; protecting `main` would not close this either.
 
 **How it was found.** Security review of the release pipeline.
 
-**Blocked on:** nothing
+**What was checked (2026-12-27, GitHub's documentation and the settings, read only).** A changed workflow is not even needed: a changed source on `main` with a tag is signed too. The key is already in the environment `release`, for tags `*.*.*` only, and only admins may create such a tag. The owner's SSH key and every token of the owner that may push count as an admin there, and two-factor login, on which D27 relies, does not ask when one is used. More rules in GitHub do not close this: a classic token with the scope `repo` may [change the environment](https://docs.github.com/en/rest/deployments/environments) and [approve a waiting job](https://docs.github.com/en/rest/actions/workflow-runs) by itself. `updater.md` (Safety) says so now. The pipeline is unchanged.
+
+**What is missing.** The owner chooses one:
+
+- **A. Accept it (recommended).** D27 already turned down a step by hand for every release. It gets the sentence: "A stolen token or SSH key with write access counts as a taken-over account; two-factor login does not protect from it." Nothing else to do.
+- **B. A, and a release waits for a click.** Settings → Environments → `release`: add yourself under "Required reviewers", leave "Prevent self-review" off (there is no second person), switch off "Allow administrators to bypass". Stops a tag set by mistake and a stolen SSH key, not a stolen `repo` token. The workflow stays as it is.
+- **C. Sign on the owner's computer.** The only one that takes the key out of GitHub; every release then needs a step by hand. In this order, so that no release is stuck:
+  1. Check that the backup key signs a file that `minisign -V -H -p packaging/minisign.pub` accepts. With the same key the installed apps keep updating.
+  2. Change the job `release`: no signing, no environment, and it ends with the draft. Add a script that downloads the AppImage of the draft, signs it with the same comment (`file:… version:…`), uploads the `.minisig` and publishes.
+  3. Make one release that way, then delete `MINISIGN_SECRET_KEY` and `MINISIGN_PASSWORD` from the environment.
+
+**Blocked on:** the owner's decision between A, B and C
 
 <a id="21"></a>
 ## 21. Small findings from the reviews of `crates/update` — ◐ In progress
@@ -235,19 +250,54 @@ Commands on the data are refused until `storage.reopen`, and the window follows 
 `circuit.list` gives every circuit, so the window loads them and each can be deleted; only the total in "All circuits" refuses more than 1000 ([Data](architecture.md#data)). What was it: `Tx::circuits` failed with `count`, and so did the list.
 
 <a id="25"></a>
-## 25. Many circuits may load the window very slowly — ☐ Open
+## 25. Many circuits may load the window very slowly — ✅ Done 2026-12-27
 
-**What happens.** `load()` (`frontend/src/store.ts`) reads all circuits at once with `Promise.all`, about four commands for each. Since entry 24 the list may hold thousands of them, so the window may load very slowly. powerCon itself creates no more than 1000.
+One command, `circuit.all`, now answers all the window shows ([Commands](architecture.md#commands)). Measured without the window, local SQLite, a meter with 60 readings and three price periods each: 1000 circuits from 1.3 s to 0.4–0.6 s, 3000 from 3.0 s to 1.1–1.4 s. On a server a circuit costs 3 round trips instead of 23 (PostgreSQL) or 27 (MySQL, MariaDB); that is counted in the code, not measured. What was it: `load()` sent four commands per circuit, each with its own transaction, and `consumption.all` read everything once more.
 
-**How it was found.** Work on entry 24, by reading; not verified at runtime.
+<a id="26"></a>
+## 26. Menu entries are 16 px instead of the 14 px of the design system — ✅ Done 2026-12-27
+
+Menu entries, the lists of select fields included, are 14 px (subtitles 12 px), set in `design-system.css` of the `rust-ui` skill and its copy in `frontend/src/plugins`; the drawer is unchanged. What was it: they were drawn with Vuetify's 16 px.
+
+<a id="27"></a>
+## 27. Limits and a server test for `circuit.all` — ☐ Open
+
+**What happens.** The window loads with this one command, which holds the data lock for the whole load.
+
+- Each step may take ten seconds, but there is no limit for the whole. With many circuits on a slow or hostile server, other commands on the data wait, probably also the change to another storage.
+- The 200,000 rows count per query, not for the answer: a manipulated database with many full circuits could use up the memory.
+- `cargo xtask databases` runs only the storage tests, so the command never runs against a server. The new transaction after a failed query is needed on PostgreSQL only; the test on SQLite would probably pass without it.
+
+**How it was found.** Code and security review of entry 25, by reading; not verified at runtime.
+
+**Blocked on:** nothing; the server test needs a running Docker daemon
+
+<a id="28"></a>
+## 28. Two small findings in the store — ☐ Open
+
+**What happens.**
+
+- When a `ROLLBACK` on the local file fails once, `broken` stays set. Only a server is connected again, so every further command answers `unreachable` until powerCon is started again or the storage changes (`Store::transaction`).
+- The text of a server's error is cut with `short()` for most kinds, but not for `Error::Database`, so a server can send a very long message to the window.
+
+**How it was found.** Reviews of entry 25, by reading; not verified at runtime.
 
 **Blocked on:** nothing
 
-<a id="26"></a>
-## 26. Menu entries are 16 px instead of the 14 px of the design system — ☐ Open
+<a id="29"></a>
+## 29. The value in a select field is 16 px next to 14 px options — ☐ Open
 
-**What happens.** The type scale of the `rust-ui` skill (`references/design-system.md`) has 14 px as its base, but the entries of a dropdown menu are drawn with 16 px. It belongs in `design-system.css` of the skill, then in the copy in `frontend/src/plugins`.
+**What happens.** Since entry 26 the options of a select field are 14 px, but the chosen value in the field is still drawn with Vuetify's 16 px. Other input fields are probably the same (not checked). It belongs in `design-system.css` of the skill, then in the copy in `frontend/src/plugins`.
 
-**How it was found.** Browser check of entry 11.
+**How it was found.** Browser check of entry 26.
+
+**Blocked on:** nothing
+
+<a id="30"></a>
+## 30. A row stands twice in the revision history — ☐ Open
+
+**What happens.** "2026-12-22 | minor | Release notes and About window" is there twice; the second one stands between two rows of 2026-12-21.
+
+**How it was found.** Work on entry 25.
 
 **Blocked on:** nothing

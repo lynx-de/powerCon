@@ -118,6 +118,7 @@ fn cli() -> Result<(), String> {
         ),
         (&["run", "consumption.years", r#"{"circuit": 1}"#], true, "\"total\": 1270000000"),
         (&["run", "consumption.all"], true, "\"total\": 1270000000"),
+        (&["run", "circuit.all"], true, "\"totals_error\": null"),
         (&["run", "circuit.delete", r#"{"circuit": 1}"#], false, "2 meter(s) and 1 reading(s)"),
     ];
     for (args, ok, expect) in checks {

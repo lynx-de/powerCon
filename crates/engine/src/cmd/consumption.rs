@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::circuit::Id;
-use super::params;
+use super::{is_of_data, params};
 use crate::{CommandSpec, Error, Session};
 
 pub const YEARS: CommandSpec = CommandSpec {
@@ -60,12 +60,7 @@ fn all(s: &Session, p: &Value) -> Result<Value, Error> {
         let years = (|| Ok::<_, Error>(reading_years(&tx.meters(id)?, &tx.prices(id)?)?.years))();
         match years {
             Ok(years) => circuits.push((id, name, years)),
-            // Only what is wrong with the data: a lost connection is not the circuit's fault.
-            Err(
-                e @ (Error::Model(_) | Error::Store(powercon_store::Error::Database(_) | powercon_store::Error::Count)),
-            ) => {
-                return Err(Error::InCircuit(name, Box::new(e)));
-            }
+            Err(e) if is_of_data(&e) => return Err(Error::InCircuit(name, Box::new(e))),
             Err(e) => return Err(e),
         }
     }

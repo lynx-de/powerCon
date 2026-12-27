@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 import { appearance, run, toAppError } from './api'
 import { setLanguage } from './i18n'
 import { applyLook } from './look'
-import type { AppError, Circuit, Entry, High, Meter, Price, Release, Server, Settings, SystemLook, TotalYear, UpdateStatus, Years } from './types'
+import type { AppError, Circuit, High, Release, Server, Settings, SystemLook, TotalYear, UpdateStatus } from './types'
 
 export type Page = 'circuit' | 'read' | 'all' | 'prices' | 'settings'
 
@@ -42,38 +42,16 @@ export const createStore = () => {
     high: null as { circuit: number, high: High } | null,
   })
 
-  /** An error of its data stays with the circuit; one of the connection or the storage is about all of them. */
-  async function circuit ({ id, name }: { id: number, name: string }): Promise<Circuit> {
-    const c: Circuit = { id, name, meters: [], prices: [], years: { years: [], open_since: null }, entries: [], error: null, unreadable: true }
-    try {
-      c.meters = (await run<{ meters: Meter[] }>('circuit.show', { circuit: id })).meters
-      c.unreadable = false
-      c.prices = await run<Price[]>('price.list', { circuit: id })
-      const years = await run<Years>('consumption.years', { circuit: id })
-      c.entries = await run<Entry[]>('consumption.entries', { circuit: id })
-      c.years = years
-    } catch (e) {
-      c.error = toAppError(e)
-      if (['switched', 'unreachable', 'tls', 'login', 'busy', 'denied'].includes(c.error.code)) throw c.error
-    }
-    return c
-  }
-
   let loads = 0
   async function load () {
     const own = ++loads
     try {
-      const list = await run<{ id: number, name: string }[]>('circuit.list')
-      const circuits = await Promise.all(list.map(circuit))
-      const totals = await run<TotalYear[]>('consumption.all').then(years => ({ years, error: null }), e => {
-        const error = toAppError(e)
-        if (error.code === 'switched') throw error
-        return { years: [], error }
-      })
+      // One command for all: on a server each one costs several round trips.
+      const all = await run<{ circuits: Circuit[], totals: TotalYear[], totals_error: AppError | null }>('circuit.all')
       if (own !== loads) return // a newer one is on its way
-      s.circuits = circuits
-      s.totals = totals.years
-      s.totalsError = totals.error
+      s.circuits = all.circuits
+      s.totals = all.totals
+      s.totalsError = all.totals_error
       if (!s.circuits.some(c => c.id === s.chosen)) s.chosen = s.circuits[0]?.id ?? null
       s.error = null
     } catch (e) {

@@ -898,6 +898,9 @@ mod tests {
         let list = s.run("circuit.list", &Value::Null).unwrap();
         assert_eq!(list.as_array().unwrap().len(), powercon_model::MAX_CIRCUITS + 1);
         assert_eq!(s.run("consumption.all", &Value::Null).unwrap_err().to_json()["code"], "count");
+        let all = s.run("circuit.all", &Value::Null).unwrap();
+        assert_eq!(all["circuits"].as_array().unwrap().len(), powercon_model::MAX_CIRCUITS + 1);
+        assert_eq!((&all["totals"], &all["totals_error"]["code"]), (&json!([]), &json!("count")));
         s.run("circuit.delete", &json!({ "circuit": list[0]["id"] })).unwrap();
         s.run("consumption.all", &Value::Null).unwrap();
     }
@@ -927,6 +930,10 @@ mod tests {
         drop(store);
         let e = s.run("consumption.all", &Value::Null).unwrap_err().to_json();
         assert_eq!((&e["code"], &e["args"]["circuit"]), (&json!("count"), &json!("a")));
+        let all = s.run("circuit.all", &Value::Null).unwrap();
+        let a = &all["circuits"][0];
+        assert_eq!((&a["unreadable"], &a["error"]["code"], &a["meters"]), (&json!(true), &json!("count"), &json!([])));
+        assert_eq!(all["totals_error"], e);
     }
 
     /// One circuit with a meter, a reading and a price period, each with the id 1.
@@ -942,6 +949,48 @@ mod tests {
             s.run(id, &params).unwrap();
         }
         (dir, s)
+    }
+
+    #[test]
+    fn all_at_once_is_what_the_single_commands_give_and_an_error_stays_with_its_circuit() {
+        let (_dir, s) = one_of_each();
+        let run = |id: &str, params: Value| s.run(id, &params).unwrap();
+        run("reading.create", json!({ "meter": 1, "date": "2026-12-31", "values": { "1.8.0": 9 } }));
+        let same = |circuit: &Value| {
+            let id = json!({ "circuit": circuit["id"] });
+            let shown = run("circuit.show", id.clone());
+            for key in ["id", "name", "meters"] {
+                assert_eq!(circuit[key], shown[key], "{key}");
+            }
+            for (key, command) in
+                [("prices", "price.list"), ("years", "consumption.years"), ("entries", "consumption.entries")]
+            {
+                assert_eq!(circuit[key], run(command, id.clone()), "{key}");
+            }
+            assert_eq!((&circuit["error"], &circuit["unreadable"]), (&Value::Null, &json!(false)));
+        };
+        let all = run("circuit.all", Value::Null);
+        same(&all["circuits"][0]);
+        assert_eq!(all["circuits"][0]["years"]["years"].as_array().unwrap().len(), 1);
+        assert_eq!((&all["totals"], &all["totals_error"]), (&run("consumption.all", Value::Null), &Value::Null));
+
+        // Past the commands: a price no command would store, in the circuit between two others.
+        run("circuit.create", json!({ "name": "b" }));
+        run("circuit.create", json!({ "name": "c" }));
+        let mut store = s.lock().unwrap();
+        let mut tx = s.begin(&mut store).unwrap();
+        let energy = powercon_model::Energy::Single { normal: 1 };
+        let from = time::macros::date!(2025 - 01 - 01);
+        tx.insert_price(2, &powercon_model::Price { id: 0, from, energy, base: -1 }).unwrap();
+        tx.commit().unwrap();
+        drop(store);
+        let all = run("circuit.all", Value::Null);
+        same(&all["circuits"][0]);
+        same(&all["circuits"][2]);
+        let b = &all["circuits"][1];
+        assert_eq!((&b["error"]["code"], &b["unreadable"]), (&json!("price_range"), &json!(false)));
+        assert_eq!(b["prices"], run("price.list", json!({ "circuit": 2 })), "to correct it");
+        assert_eq!((&all["totals"], &all["totals_error"]["args"]["circuit"]), (&json!([]), &json!("b")));
     }
 
     #[test]

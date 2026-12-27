@@ -1,6 +1,6 @@
 # Update in the app: concept
 
-> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-24 · **Change:** minor (stalled download, cleanup, command line)
+> **Last reviewed:** 2026-12-22 · **Last updated:** 2026-12-27 · **Change:** minor (stolen token)
 
 Written for powerCon first and meant for all our Rust apps with a public repository. Built: the version entry, the dialog, `crates/update` and the commands. Tried on Linux from 26.52.02 to 26.52.03. The decision is D25 in `decisions.md`, the order of work is M5 (Linux) and M6 (Windows and macOS) in `../ROADMAP.md`.
 
@@ -103,7 +103,7 @@ Every release is signed with `minisign`, one key pair per app (owner, 2026-12-22
 
 - **The private key is a secret of the GitHub repository**, in an environment that only release tags may use. The pipeline signs by itself, so a release needs no extra step.
 - **What it protects from:** files swapped after the pipeline built them.
-- **What it does not protect from:** somebody who takes over the GitHub account can let the pipeline sign their own program. The account is protected by two-factor login; the owner accepts the rest for these small projects. A key only on the owner's computer would close this gap, but every release would need a step by hand.
+- **What it does not protect from:** somebody who takes over the GitHub account can let the pipeline sign their own program. The account is protected by two-factor login; the owner accepts the rest for these small projects. A key only on the owner's computer would close this gap, but every release would need a step by hand. A stolen token or SSH key of the owner is enough for the same, and two-factor login does not protect from that. The checks in the workflow and the rules in GitHub stop only mistakes: a key or token that may push can change the checks, a classic token with the scope `repo` also the rules ([TODO 20](TODO.md#20)).
 - **Backup:** GitHub never shows a secret again, so the owner keeps the key a second time, with a password, outside of GitHub. If it is lost, no installed app accepts an update any more and everybody has to install once by hand.
 - **Immutable releases** are switched on in the repository, so tag and files of a published release cannot be changed. The pipeline therefore attaches all files to a draft and publishes it last.
 
@@ -143,6 +143,7 @@ Read on 2026-12-22: <https://v2.tauri.app/plugin/updater/>, <https://github.com/
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-27 | minor | Safety: a stolen token or SSH key can have a program signed too |
 | 2026-12-24 | minor | Download ends when it stalls, cleanup spares a running install, only the window installs |
 | 2026-12-23 | minor | Tried from release to release; in the skills |
 | 2026-12-23 | minor | Commands, menu entry and dialog built |

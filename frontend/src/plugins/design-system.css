@@ -119,6 +119,9 @@ body::after { background: var(--blob-2); bottom: -16vw; right: -8vw; animation: 
 /* Drawer items: body and caption size of the type scale. */
 .v-navigation-drawer .v-list-item-title { font-size: 14px; letter-spacing: 0; }
 .v-navigation-drawer .v-list-item-subtitle { font-size: 12px; letter-spacing: 0; }
+/* Menu entries, the lists of select fields included (they are menus too): the same two sizes. */
+.v-menu .v-list-item-title { font-size: 14px; letter-spacing: 0; }
+.v-menu .v-list-item-subtitle { font-size: 12px; letter-spacing: 0; }
 
 /* Motion (owner, 2026-12-21): everything that appears, leaves or changes is animated. Enter is slower than
    leave; transform, opacity and a small blur only (never backdrop-filter). Spring only for indicators, marks and badges. */

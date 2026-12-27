@@ -168,9 +168,11 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
       setTimeout(step, 1000)
     }),
     'app.updateStatus': () => update,
-    'circuit.list': () => circuits.map(({ id, name }) => ({ id, name })),
-    'circuit.show': p => circuit(p.circuit),
-    'price.list': p => circuit(p.circuit).prices ?? [],
+    'circuit.all': () => ({
+      circuits: circuits.map(c => ({ ...c, prices: c.prices ?? [], years: years(c), entries: entries(c.meters), error: null, unreadable: false })),
+      totals: totals(circuits),
+      totals_error: null,
+    }),
     'price.create': ({ circuit: id, ...p }) => { setPrice(circuit(id), { ...p, id: ++next }); return { id: next } },
     'price.change': ({ price, ...p }) => { const c = ofPrice(price); setPrice(c, { ...c.prices!.find(x => x.id === price)!, ...p }); return null },
     'price.delete': p => { const c = ofPrice(p.price); c.prices = c.prices!.filter(x => x.id !== p.price); return null },
@@ -208,9 +210,6 @@ export function installMock (circuits: Stored[] = sample(), look: SystemLook | n
       return { id: p.reading, unusually_high: since(meters, meter, p.date).unusually_high }
     },
     'reading.delete': p => { change(ofMeter(ofReading(p.reading).id), ms => { for (const m of ms) m.readings = m.readings.filter(r => r.id !== p.reading) }); return null },
-    'consumption.years': p => years(circuit(p.circuit)),
-    'consumption.all': () => totals(circuits),
-    'consumption.entries': p => entries(circuit(p.circuit).meters),
     'settings.show': () => settings,
     'settings.change': p => (settings = { ...settings, ...p }),
     'settings.reset': () => (settings = { language: null, accent: null, dark: null, server: null }),

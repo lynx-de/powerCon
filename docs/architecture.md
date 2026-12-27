@@ -28,6 +28,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - `circuit.create` and `circuit.rename` refuse the name of another circuit (D24); the database itself allows it.
 - Deleting a circuit with meters or a meter with readings needs `"confirm": true`; without it the error names what goes with it.
 - `reading.check` answers what `reading.create` would, without storing: the window calls it while a value is typed.
+- `circuit.all` answers all the window shows, in one command and one transaction: three queries per circuit instead of about twenty round trips. An error in the data of a circuit stays with it, and the total then names it. The transaction is begun again after such an error, because PostgreSQL answers nothing more in one with a failed query.
 - `Error::to_json` is the error for the window: `{code, args, message}` (D11).
 
 ## Data
@@ -35,7 +36,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 - One SQLite file, `powercon.db`, in `POWERCON_DATA_DIR` or else in `powercon` below the system's folder for app data, or a database on a PostgreSQL, MySQL or MariaDB server named in the settings. The first command that needs it opens it and creates the tables.
 - Every access is a transaction, so the window and the command line can share the data. One that changes data takes the write lock at once and waits up to five seconds for another; on a server the lock is the rows of `_sqlx_migrations` (D19). One that only reads (`Session::read`) sees one state of the data and does not wait for the lock.
 - A new SQLite file can be read and written only by its user (Linux and macOS); an existing one keeps its permissions.
-- `model::check` allows 1000 meters and 100,000 readings per circuit, `circuit.create` 1000 circuits. `circuit.show` shows data that fails the check too, so it can be corrected, and `circuit.list` also more than 1000 circuits, so they can be deleted; `consumption.all` refuses them.
+- `model::check` allows 1000 meters and 100,000 readings per circuit, `circuit.create` 1000 circuits. `circuit.show` shows data that fails the check too, so it can be corrected, and `circuit.list` and `circuit.all` also more than 1000 circuits, so they can be deleted; `consumption.all` and the total in `circuit.all` refuse them.
 - The command line refuses a password in an argument; `run <id> -` reads the params from standard input, up to 1 MiB.
 - `Store` holds one connection. One enum over the three kinds of connection runs the same SQL, with `?` turned into `$1` for PostgreSQL. On a server every step has ten seconds, else the server counts as unreachable; a lost connection is opened again at the start of the next transaction, and after a failed attempt the next one waits ten seconds, so a window that sends many commands at once does not wait ten seconds for each. A transaction that is dropped is rolled back at once, so it never holds the lock. A `COMMIT` without an answer is its own error, because the change may be saved; the window then reads the data again.
 - When another powerCon has changed the storage, commands on the data are refused until `storage.reopen` (`Session::transaction`, D31); the window calls it by itself.
@@ -71,6 +72,7 @@ Every action is a `CommandSpec` in `crates/engine/src/cmd/`. The window and the 
 
 | Date | Kind | Change |
 |---|---|---|
+| 2026-12-27 | minor | `circuit.all`: the window loads with one command |
 | 2026-12-24 | minor | Storage changed by another powerCon, circuits that cannot be read |
 | 2026-12-24 | minor | Copy of the local data to a server |
 | 2026-12-23 | minor | Update in the window |

@@ -144,6 +144,9 @@ describe('the window', () => {
     expect(dialog().text()).not.toContain('Older versions')
   })
 
+  /** The answer of a command when there are no circuits. */
+  const nothing = (id?: string) => (id === 'circuit.all' ? { circuits: [], totals: [], totals_error: null } : [])
+
   it('offers to replace settings that cannot be read', async () => {
     let broken = true
     mockIPC((cmd, args) => {
@@ -151,7 +154,7 @@ describe('the window', () => {
       if (cmd === 'appearance') return null
       if (id === 'settings.reset') { broken = false; return { language: null, accent: null, dark: null, server: null } }
       if (broken) throw { code: 'config', args: {}, message: 'config.json: expected value' }
-      return []
+      return nothing(id)
     })
     await start()
     expect(page.find('[role="alert"]').text()).toContain('config.json: expected value')
@@ -170,7 +173,7 @@ describe('the window', () => {
       if (cmd === 'appearance') return null
       if (id === 'settings.change') failed = true
       if (id === 'settings.change' || (id === 'settings.show' && failed && broken)) throw { code: 'config', args: {}, message: 'config.json: no' }
-      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: null } : []
+      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: null } : nothing(id)
     })
     await start()
     await click('Einstellungen')
@@ -186,7 +189,7 @@ describe('the window', () => {
       if (cmd === 'appearance') return null
       if (id === 'storage.change') broken = true
       if (broken && (id === 'storage.change' || id === 'settings.show')) throw { code: 'config', args: {}, message: 'config.json: no' }
-      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: { kind: 'postgres', host: 'db', port: 5432, database: 'power', user: 'me', tls: true } } : []
+      return id === 'settings.show' ? { language: null, accent: null, dark: null, server: { kind: 'postgres', host: 'db', port: 5432, database: 'power', user: 'me', tls: true } } : nothing(id)
     })
     await start()
     await click('Einstellungen')
@@ -349,7 +352,7 @@ describe('the window', () => {
 
   it('shows the worked example of docs/concept.md as the core calculates it', async () => {
     // Answers of powercon-cli for that example, unchanged.
-    const core: Record<string, unknown> = {"circuit.list":[{"id":1,"name":"Beispiel"}],"circuit.show":{"id":1,"name":"Beispiel","meters":[{"id":1,"number":"A","ht":"1.8.1","installed":"2024-12-31","start":{"1.8.0":1000000},"removed":null,"readings":[{"id":1,"date":"2025-12-31","values":{"1.8.0":4650000}}]}]},"price.list":[{"id":1,"from":"2024-12-31","energy":{"normal":300000},"base":10000000},{"id":2,"from":"2025-07-01","energy":{"normal":400000},"base":10000000}],"consumption.years":{"years":[{"first_year":2025,"year":2025,"from":"2024-12-31","to":"2025-12-31","days":365,"normal":3650000,"ht":0,"nt":0,"total":3650000,"per_day":10000,"per_365_days":3650000,"nt_share":null,"cost":{"normal":1278000000,"ht":0,"nt":0,"base":120000000,"total":1398000000},"cost_per_day":3830137,"price_missing":false,"calculated":true,"change":null,"cost_change":null}],"open_since":"2025-12-31"},"consumption.entries":[{"kind":"start","meter":1,"reading":null,"date":"2024-12-31","values":{"1.8.0":1000000},"used":null},{"kind":"reading","meter":1,"reading":1,"date":"2025-12-31","values":{"1.8.0":4650000},"used":3650000}],"consumption.all":[{"first_year":2025,"year":2025,"normal":3650000,"ht":0,"nt":0,"total":3650000,"per_day":10000,"nt_share":null,"cost":{"normal":1278000000,"ht":0,"nt":0,"base":120000000,"total":1398000000},"cost_per_day":3830137,"price_missing":false,"calculated":true,"incomplete":false,"change":null,"cost_change":null,"circuits":[{"circuit":1,"name":"Beispiel","total":3650000,"share":1000,"cost":1398000000,"price_missing":false}]}],"settings.show":{"language":null,"accent":null,"dark":null}}
+    const core: Record<string, unknown> = {"circuit.all":{"circuits":[{"id":1,"name":"Beispiel","meters":[{"id":1,"number":"A","ht":"1.8.1","installed":"2024-12-31","start":{"1.8.0":1000000},"removed":null,"readings":[{"id":1,"date":"2025-12-31","values":{"1.8.0":4650000}}]}],"prices":[{"id":1,"from":"2024-12-31","energy":{"normal":300000},"base":10000000},{"id":2,"from":"2025-07-01","energy":{"normal":400000},"base":10000000}],"years":{"years":[{"first_year":2025,"year":2025,"from":"2024-12-31","to":"2025-12-31","days":365,"normal":3650000,"ht":0,"nt":0,"total":3650000,"per_day":10000,"per_365_days":3650000,"nt_share":null,"cost":{"normal":1278000000,"ht":0,"nt":0,"base":120000000,"total":1398000000},"cost_per_day":3830137,"price_missing":false,"calculated":true,"change":null,"cost_change":null}],"open_since":"2025-12-31"},"entries":[{"kind":"start","meter":1,"reading":null,"date":"2024-12-31","values":{"1.8.0":1000000},"used":null},{"kind":"reading","meter":1,"reading":1,"date":"2025-12-31","values":{"1.8.0":4650000},"used":3650000}],"error":null,"unreadable":false}],"totals":[{"first_year":2025,"year":2025,"normal":3650000,"ht":0,"nt":0,"total":3650000,"per_day":10000,"nt_share":null,"cost":{"normal":1278000000,"ht":0,"nt":0,"base":120000000,"total":1398000000},"cost_per_day":3830137,"price_missing":false,"calculated":true,"incomplete":false,"change":null,"cost_change":null,"circuits":[{"circuit":1,"name":"Beispiel","total":3650000,"share":1000,"cost":1398000000,"price_missing":false}]}],"totals_error":null},"settings.show":{"language":null,"accent":null,"dark":null}}
     mockIPC((cmd, args) => (cmd === 'run' ? structuredClone(core[(args as { id: string }).id]) : null))
     await start()
     for (const text of ['2025: 3.650 kWh, 1.398,00\xa0€', 'berechnet', '10 kWh', '3,83\xa0€ je Tag']) expect(page.text()).toContain(text)
@@ -366,16 +369,28 @@ describe('the window', () => {
     expect(page.text()).toContain('berechnet')
   })
 
-  it('loads the other circuits when the prices of one cannot be read, and names it', async () => {
-    installMock()
+  /** The core cannot read all of "Haushalt"; `left` is what else it answers for it. */
+  function spoil (left: object) {
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
     const invoke = tauri.invoke
-    tauri.invoke = (cmd, args) => {
-      const { id, params } = (args ?? {}) as { id?: string, params?: { circuit: number } }
-      if (id === 'price.list' && params?.circuit === 1) return Promise.reject({ code: 'storage', args: {}, message: 'bad row' })
-      if (id === 'consumption.all') return Promise.reject({ code: 'storage', args: { circuit: 'Haushalt' }, message: 'bad row' })
-      return invoke(cmd, args)
+    tauri.invoke = async (cmd, args) => {
+      const answer = await invoke(cmd, args)
+      if ((args as { id?: string } | undefined)?.id !== 'circuit.all') return answer
+      const all = answer as { circuits: { name: string }[] }
+      if (!all.circuits.some(c => c.name === 'Haushalt')) return all
+      const error = { code: 'storage', args: {}, message: 'bad row' }
+      const spoilt = { prices: [], years: { years: [], open_since: null }, entries: [], error, ...left }
+      return {
+        circuits: all.circuits.map(c => (c.name === 'Haushalt' ? { ...c, ...spoilt } : c)),
+        totals: [],
+        totals_error: { ...error, args: { circuit: 'Haushalt' } },
+      }
     }
+  }
+
+  it('loads the other circuits when the prices of one cannot be read, and names it', async () => {
+    installMock()
+    spoil({})
     await start()
     expect(page.text()).toContain('Wallbox')
     expect(page.find('[role="alert"]').text()).toContain('bad row')
@@ -390,14 +405,14 @@ describe('the window', () => {
   })
 
   /** Answers a command with an error where `refuse` names one; `sent` lists every command. */
-  function refuseWhere (refuse: (id: string, params?: { circuit?: number }) => object | undefined) {
+  function refuseWhere (refuse: (id: string) => object | undefined) {
     const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: object) => Promise<unknown> } }).__TAURI_INTERNALS__
     const invoke = tauri.invoke
     const sent: string[] = []
     tauri.invoke = (cmd, args) => {
-      const { id = '', params } = (args ?? {}) as { id?: string, params?: { circuit?: number } }
+      const { id = '' } = (args ?? {}) as { id?: string }
       sent.push(id)
-      const error = refuse(id, params)
+      const error = refuse(id)
       return error ? Promise.reject(error) : invoke(cmd, args)
     }
     return sent
@@ -406,7 +421,7 @@ describe('the window', () => {
   it('loads the other circuits when the meters of one cannot be read, and lets it be deleted', async () => {
     const data = sample()
     installMock(data)
-    refuseWhere((id, params) => (id === 'circuit.show' && params?.circuit === 1 ? { code: 'storage', args: {}, message: 'bad row' } : undefined))
+    spoil({ meters: [], unreadable: true })
     await start()
     expect(page.find('.v-navigation-drawer').text()).toContain('Wallbox')
     expect(page.find('[role="alert"]').text()).toContain('bad row')
@@ -425,7 +440,7 @@ describe('the window', () => {
 
   it('takes a lost connection for no fault of a circuit', async () => {
     installMock()
-    refuseWhere(id => (id === 'circuit.show' ? { code: 'unreachable', args: {}, message: 'gone' } : undefined))
+    refuseWhere(id => (id === 'circuit.all' ? { code: 'unreachable', args: {}, message: 'gone' } : undefined))
     await start()
     expect(page.findAll('[role="alert"]').map(a => a.text())).toEqual([expect.stringContaining('nicht erreichbar: gone')])
     expect(page.text()).toContain('Speicherort ändern')
@@ -508,7 +523,7 @@ describe('the window', () => {
 
     clearMocks()
     mockIPC((cmd, args) => {
-      if ((args as { id?: string }).id === 'circuit.list') throw { code: 'unreachable', args: {}, message: 'connection refused' }
+      if ((args as { id?: string }).id === 'circuit.all') throw { code: 'unreachable', args: {}, message: 'connection refused' }
       return cmd === 'run' && (args as { id: string }).id === 'settings.show' ? { language: null, accent: null, dark: null, server: null } : null
     })
     await start()
@@ -578,7 +593,7 @@ describe('the window', () => {
     const invoke = tauri.invoke
     let finish = () => {}
     tauri.invoke = async (cmd, args) => {
-      if (['storage.change', 'circuit.list'].includes((args as { id?: string } | undefined)?.id ?? '')) await new Promise<void>(resolve => { finish = resolve })
+      if (['storage.change', 'circuit.all'].includes((args as { id?: string } | undefined)?.id ?? '')) await new Promise<void>(resolve => { finish = resolve })
       return invoke(cmd, args)
     }
     await click('Einstellungen')
